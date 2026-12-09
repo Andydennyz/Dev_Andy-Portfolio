@@ -1,0 +1,38 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+      args:
+        VITE_CONVEX_URL: ${VITE_CONVEX_URL:?Set VITE_CONVEX_URL in .env}
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3001"
+      HERCULES_OIDC_AUTHORITY: ${HERCULES_OIDC_AUTHORITY:-}
+      HERCULES_OIDC_CLIENT_ID: ${HERCULES_OIDC_CLIENT_ID:-}
+      HERCULES_AUTH_REDIRECT_URI: ${HERCULES_AUTH_REDIRECT_URI:-}
+    expose:
+      - "3001"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - --input-type=module
+        - -e
+        - "import net from 'node:net'; const socket = net.connect(3001, '127.0.0.1'); socket.on('connect', () => { socket.end(); process.exit(0); }); socket.on('error', () => process.exit(1));"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  nginx:
+    build:
+      context: .
+      target: nginx
+      args:
+        VITE_CONVEX_URL: ${VITE_CONVEX_URL:?Set VITE_CONVEX_URL in .env}
+    ports:
+      - "8080:80"
+    depends_on:
+      app:
+        condition: service_healthy

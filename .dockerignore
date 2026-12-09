@@ -1,0 +1,12 @@
+.git
+.vscode
+node_modules
+dist
+dist-ssr
+dist-docker
+.tanstack
+.wrangler
+.dev.vars
+.env
+.env.*
+*.log
