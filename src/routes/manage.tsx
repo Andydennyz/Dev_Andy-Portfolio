@@ -18,6 +18,7 @@ import { education, experience } from "@/lib/experience.ts";
 import { projects } from "@/lib/projects.ts";
 import { profile, stats } from "@/lib/profile.ts";
 import { heroSignals, interests, skillDomains, strengths } from "@/lib/skills.ts";
+import MessageNotifications from "./manage/-components/message-notifications.tsx";
 
 export const Route = createFileRoute("/manage")({
   head: () => ({
@@ -419,28 +420,37 @@ function OwnerManager() {
       />
     );
   }
-  if (content === undefined) return <PageSkeleton />;
+  const toolbar = (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-muted-foreground">
+        Signed in as {user?.email ?? "portfolio owner"} · saves publish immediately
+      </p>
+      <MessageNotifications />
+    </div>
+  );
+  if (content === undefined) return <>{toolbar}<PageSkeleton /></>;
   if (content === null) {
     return (
-      <Card className="border-white/10 bg-card/60">
-        <CardHeader>
-          <CardTitle>Import your current portfolio content</CardTitle>
-          <CardDescription>
-            This copies the existing projects, profile, experience and skills into Convex. It only runs once; after that, edits publish immediately.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <InitializeButton onInitialize={importContent} />
-        </CardContent>
-      </Card>
+      <>
+        {toolbar}
+        <Card className="border-white/10 bg-card/60">
+          <CardHeader>
+            <CardTitle>Import your current portfolio content</CardTitle>
+            <CardDescription>
+              This copies the existing projects, profile, experience and skills into Convex. It only runs once; after that, edits publish immediately.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InitializeButton onInitialize={importContent} />
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
   return (
     <>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Signed in as {user?.email ?? "portfolio owner"} · saves publish immediately
-      </p>
+      {toolbar}
       <ManagerWorkspace content={content} />
     </>
   );
