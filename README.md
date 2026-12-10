@@ -52,5 +52,5 @@ callbacks in an environment variable.
    choose a different host port if needed, for example `NGINX_PORT=8082`.
 4. Stop the containers with `docker compose down`.
 
-The Nginx container is the public entry point. The Node SSR service is only
+The Nginx container is the public entry point. The Node SSR (server side render) service is only
 reachable on the Compose network.
