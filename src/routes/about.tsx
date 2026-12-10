@@ -4,9 +4,7 @@ import CtaBand from "@/components/site/cta-band.tsx";
 import Reveal from "@/components/site/reveal.tsx";
 import SectionHeading, { Accent, Eyebrow } from "@/components/site/section-heading.tsx";
 import TerminalWindow from "@/components/site/terminal-window.tsx";
-import { education, experience } from "@/lib/experience.ts";
-import { profile } from "@/lib/profile.ts";
-import { interests, strengths } from "@/lib/skills.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -23,6 +21,7 @@ export const Route = createFileRoute("/about")({
 });
 
 function Intro() {
+  const { profile } = usePortfolioContent();
   return (
     <section className="mx-auto grid max-w-7xl gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[1.3fr_1fr]">
       <div className="space-y-8">
@@ -82,6 +81,7 @@ function Intro() {
 }
 
 function Timeline() {
+  const { education, experience } = usePortfolioContent();
   return (
     <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
       <SectionHeading
@@ -139,6 +139,7 @@ function Timeline() {
 }
 
 function Extras() {
+  const { education, interests, profile, strengths } = usePortfolioContent();
   return (
     <section className="mx-auto grid max-w-7xl gap-5 px-5 py-20 sm:px-8 lg:grid-cols-3">
       <Reveal className="rounded-xl border border-white/10 bg-card/60 p-6">

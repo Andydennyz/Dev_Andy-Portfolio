@@ -4,7 +4,7 @@ import { GithubLogo, WhatsappLogo } from "@phosphor-icons/react";
 import Reveal from "@/components/site/reveal.tsx";
 import { Accent, Eyebrow } from "@/components/site/section-heading.tsx";
 import TerminalWindow from "@/components/site/terminal-window.tsx";
-import { profile } from "@/lib/profile.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 import ContactForm from "./-components/contact-form.tsx";
 
 export const Route = createFileRoute("/contact")({
@@ -21,15 +21,15 @@ export const Route = createFileRoute("/contact")({
   component: ContactPage,
 });
 
-const CHANNELS = [
-  { icon: Mail, label: "Email", value: profile.email, href: `mailto:${profile.email}`, external: false },
-  { icon: Phone, label: "Phone", value: profile.phone, href: `tel:${profile.phone}`, external: false },
-  { icon: WhatsappLogo, label: "WhatsApp", value: "Chat on WhatsApp", href: profile.whatsapp, external: true },
-  { icon: GithubLogo, label: "GitHub", value: "@Andydennyz", href: profile.github, external: true },
-  { icon: FileDown, label: "Curriculum vitae", value: "Download PDF", href: profile.cvUrl, external: true },
-] as const;
-
 function ContactPage() {
+  const { profile } = usePortfolioContent();
+  const channels = [
+    { icon: Mail, label: "Email", value: profile.email, href: `mailto:${profile.email}`, external: false },
+    { icon: Phone, label: "Phone", value: profile.phone, href: `tel:${profile.phone}`, external: false },
+    { icon: WhatsappLogo, label: "WhatsApp", value: "Chat on WhatsApp", href: profile.whatsapp, external: true },
+    { icon: GithubLogo, label: "GitHub", value: "@Andydennyz", href: profile.github, external: true },
+    { icon: FileDown, label: "Curriculum vitae", value: "Download PDF", href: profile.cvUrl, external: true },
+  ];
   return (
     <section className="mx-auto max-w-7xl px-5 pt-16 pb-24 sm:px-8">
       <div className="max-w-3xl space-y-6">
@@ -51,7 +51,7 @@ function ContactPage() {
         </Reveal>
 
         <Reveal visible delay={0.1} className="space-y-3">
-          {CHANNELS.map((channel) => (
+          {channels.map((channel) => (
             <a
               key={channel.label}
               href={channel.href}

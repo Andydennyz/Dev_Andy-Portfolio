@@ -1,3 +1,11 @@
+# Portfolio content manager
+
+Sign in with the portfolio owner's Hercules account and open `/manage`. On
+first use, select **Import current content** to copy the existing profile,
+projects, experience and skills into Convex. Manager edits publish immediately.
+Project details are edited as JSON; create a project before uploading images,
+which are stored in Convex.
+
 # Docker
 
 This project uses TanStack Start SSR and server-side authentication. The Docker

@@ -8,20 +8,15 @@ import Reveal from "@/components/site/reveal.tsx";
 import { Eyebrow } from "@/components/site/section-heading.tsx";
 import TerminalWindow from "@/components/site/terminal-window.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 import { CATEGORY_LABELS, STATUS_LABELS } from "@/lib/project-types.ts";
-import { getProject, projects } from "@/lib/projects.ts";
 
 export const Route = createFileRoute("/projects/$slug")({
-  loader: ({ params }) => {
-    const project = getProject(params.slug);
-    if (!project) throw notFound();
-    return { title: project.name, description: project.description };
-  },
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
-      { title: `${loaderData?.title ?? "Project"} — Dennis Njoroge` },
-      { name: "description", content: loaderData?.description ?? "" },
-      { property: "og:title", content: loaderData?.title ?? "Project" },
+      { title: "Project — Dennis Njoroge" },
+      { name: "description", content: "Project details and selected work by Dennis Njoroge." },
+      { property: "og:title", content: "Project — Dennis Njoroge" },
     ],
   }),
   component: ProjectDetailsPage,
@@ -29,11 +24,16 @@ export const Route = createFileRoute("/projects/$slug")({
 
 function ProjectDetailsPage() {
   const { slug } = Route.useParams();
-  const project = getProject(slug);
-  if (!project) throw notFound();
+  const { isLoaded, projects } = usePortfolioContent();
+  const project = projects.find((item) => item.slug === slug);
+  if (!project) {
+    if (!isLoaded) return null;
+    throw notFound();
+  }
 
-  const index = projects.findIndex((p) => p.slug === slug);
-  const next = projects[(index + 1) % projects.length];
+  const projectIndex = projects.findIndex((item) => item.slug === slug);
+  const index = projectIndex + 1;
+  const next = projects[(projectIndex + 1) % projects.length];
   const github = project.links.find((link) => link.type === "github");
   const live = project.links.find((link) => link.type === "live");
 

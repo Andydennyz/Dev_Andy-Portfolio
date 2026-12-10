@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import ProjectGrid from "@/components/projects/project-grid.tsx";
 import Reveal from "@/components/site/reveal.tsx";
 import SectionHeading, { Accent } from "@/components/site/section-heading.tsx";
-import { projects } from "@/lib/projects.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 
 export default function FeaturedProjects() {
+  const { projects } = usePortfolioContent();
   const featured = projects.filter((project) => project.featured);
   return (
     <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8">

@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { GithubLogo, WhatsappLogo } from "@phosphor-icons/react";
 import { Mail } from "lucide-react";
-import { profile } from "@/lib/profile.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 import { site } from "@/lib/site.ts";
 
 export default function SiteFooter() {
+  const { profile } = usePortfolioContent();
   const year = new Date().getFullYear();
   return (
     <footer className="border-t border-white/5">
@@ -66,6 +67,9 @@ export default function SiteFooter() {
             <span>BUILT IN KENYA · ALL SYSTEMS NOMINAL</span>
             <Link to="/inbox" className="cursor-pointer transition-colors hover:text-primary">
               INBOX
+            </Link>
+            <Link to="/manage" className="cursor-pointer transition-colors hover:text-primary">
+              MANAGE
             </Link>
           </span>
         </div>

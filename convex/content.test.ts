@@ -1,0 +1,148 @@
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import schema from "./schema";
+import { OWNER_EMAIL } from "./shared/owner";
+import { modules } from "./test.setup";
+
+const settings = {
+  profile: {
+    firstName: "Dennis",
+    lastName: "Njoroge",
+    handle: "andydennyz",
+    roles: ["Software Developer"],
+    location: "Nairobi · KE",
+    base: "Laikipia, Kenya",
+    since: 2024,
+    email: "andywesonga@gmail.com",
+    phone: "+254704565275",
+    whatsapp: "https://wa.me/254704565275",
+    github: "https://github.com/Andydennyz",
+    photoUrl: "https://example.com/photo.jpg",
+    cvUrl: "https://example.com/cv.pdf",
+    languages: ["English", "Kiswahili"],
+    summary: "Portfolio summary.",
+    objective: "Portfolio objective.",
+  },
+  stats: [{ value: "2+", label: "Years in industry" }],
+  education: {
+    degree: "Bachelor of Education Science",
+    school: "University of Eldoret",
+    period: "09/2022 — 11/2026",
+    location: "Eldoret, KE",
+  },
+  heroSignals: [{ name: "react", level: 90 }],
+  interests: ["Open Source"],
+  strengths: ["Problem-solving"],
+};
+
+const project = {
+  slug: "portfolio",
+  name: "Portfolio",
+  tagline: "A personal site.",
+  description: "Portfolio description.",
+  category: "web-development" as const,
+  status: "live" as const,
+  featured: true,
+  year: 2026,
+  technologies: ["React"],
+  highlights: ["Built a portfolio"],
+  codename: "portfolio",
+  images: [{
+    type: "url" as const,
+    url: "https://example.com/portfolio.jpg",
+    alt: "Portfolio",
+    caption: "Portfolio image",
+  }],
+  links: [{ label: "Live", url: "https://example.com", type: "live" as const }],
+};
+
+const initialContent = {
+  settings,
+  projects: [project],
+  experience: [{
+    company: "Example Co",
+    role: "Engineer",
+    period: "2025 — Present",
+    location: "Nairobi",
+    current: true,
+    summary: "Example role.",
+    tracks: [{ title: "Engineering", points: ["Built systems"] }],
+  }],
+  skillDomains: [{
+    id: "software",
+    title: "Software Development",
+    path: "~/skills/dev",
+    blurb: "Building software.",
+    signals: [{ name: "typescript", level: 88 }],
+    tools: ["TypeScript"],
+  }],
+};
+
+function setup() {
+  return convexTest(schema, modules);
+}
+
+describe("portfolio content", () => {
+  it("returns null until content is initialized", async () => {
+    expect(await setup().query(api.content.getPublicContent, {})).toBeNull();
+  });
+
+  it("refuses anonymous and stranger writes", async () => {
+    const t = setup();
+    const stranger = t.withIdentity({ email: "someone@example.com" });
+
+    await expect(t.mutation(api.content.initialize, initialContent)).rejects.toThrow();
+    await expect(stranger.mutation(api.content.initialize, initialContent)).rejects.toThrow();
+    await expect(stranger.mutation(api.content.generateUploadUrl, {})).rejects.toThrow();
+  });
+
+  it("allows owner initialization and settings saves; exposes public content", async () => {
+    const owner = setup().withIdentity({ email: OWNER_EMAIL.toUpperCase() });
+    await owner.mutation(api.content.initialize, initialContent);
+
+    const updatedSettings = {
+      ...settings,
+      profile: { ...settings.profile, firstName: "Andy" },
+    };
+    await owner.mutation(api.content.saveSettings, { settings: updatedSettings });
+
+    const result = await owner.query(api.content.getPublicContent, {});
+    expect(result?.settings.profile.firstName).toBe("Andy");
+    expect(result?.settings.education.school).toBe("University of Eldoret");
+    expect(result?.projects[0]?.slug).toBe("portfolio");
+    expect(result?.experience[0]?.company).toBe("Example Co");
+    expect(result?.skillDomains[0]?.id).toBe("software");
+
+    const managerContent = await owner.query(api.content.getManagerContent, {});
+    expect(managerContent?.projects[0]?._id).toBeDefined();
+  });
+
+  it("rejects duplicate project slugs", async () => {
+    const owner = setup().withIdentity({ email: OWNER_EMAIL });
+    await owner.mutation(api.content.initialize, initialContent);
+
+    await expect(owner.mutation(api.content.saveProject, {
+      project: { ...project, name: "Duplicate" },
+    })).rejects.toThrow(/slug already exists/);
+  });
+
+  it("rejects invalid project slugs", async () => {
+    const owner = setup().withIdentity({ email: OWNER_EMAIL });
+    await owner.mutation(api.content.initialize, initialContent);
+
+    await expect(owner.mutation(api.content.saveProject, {
+      project: { ...project, slug: "Portfolio project" },
+    })).rejects.toThrow(/lowercase letters, numbers, and single hyphens/);
+  });
+
+  it("requires the owner to generate upload URLs", async () => {
+    const t = setup();
+    await expect(t.mutation(api.content.generateUploadUrl, {})).rejects.toThrow();
+    const stranger = t.withIdentity({ email: "someone@example.com" });
+    await expect(stranger.mutation(api.content.generateUploadUrl, {})).rejects.toThrow();
+
+    const owner = t.withIdentity({ email: OWNER_EMAIL });
+    expect(await owner.mutation(api.content.generateUploadUrl, {})).toMatch(/^https?:\/\//);
+  });
+});

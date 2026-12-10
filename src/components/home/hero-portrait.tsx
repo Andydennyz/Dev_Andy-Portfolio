@@ -1,9 +1,10 @@
 import { motion } from "motion/react";
-import { profile } from "@/lib/profile.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 import { cn } from "@/lib/utils.ts";
 
 // A holographic portrait "node" that plugs into the 3D network behind it.
 export default function HeroPortrait({ className }: { className?: string }) {
+  const { profile } = usePortfolioContent();
   return (
     <div className={cn("relative size-36 sm:size-44", className)}>
       {/* Outer glow */}

@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as content from "../content.js";
 import type * as emails from "../emails.js";
 import type * as hercules from "../hercules.js";
 import type * as messages from "../messages.js";
@@ -22,6 +23,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  content: typeof content;
   emails: typeof emails;
   hercules: typeof hercules;
   messages: typeof messages;

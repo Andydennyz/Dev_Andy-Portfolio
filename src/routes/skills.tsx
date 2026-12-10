@@ -4,7 +4,7 @@ import Reveal from "@/components/site/reveal.tsx";
 import { Accent, Eyebrow } from "@/components/site/section-heading.tsx";
 import SignalBar from "@/components/site/signal-bar.tsx";
 import TerminalWindow from "@/components/site/terminal-window.tsx";
-import { skillDomains } from "@/lib/skills.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 
 export const Route = createFileRoute("/skills")({
   head: () => ({
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/skills")({
 });
 
 function SkillsPage() {
+  const { skillDomains } = usePortfolioContent();
   const toolCount = skillDomains.reduce((sum, d) => sum + d.tools.length, 0);
   return (
     <>

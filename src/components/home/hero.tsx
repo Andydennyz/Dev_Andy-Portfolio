@@ -8,8 +8,7 @@ import SignalBar from "@/components/site/signal-bar.tsx";
 import TerminalWindow from "@/components/site/terminal-window.tsx";
 import { Eyebrow } from "@/components/site/section-heading.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { profile, stats } from "@/lib/profile.ts";
-import { heroSignals } from "@/lib/skills.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -20,12 +19,12 @@ const rise = (delay: number) => ({
   transition: { duration: 0.8, delay, ease: EASE },
 });
 
-function MetaBar() {
+function MetaBar({ location, name }: { location: string; name: string }) {
   return (
     <div className="flex items-center justify-between border-y border-white/10 py-3 font-mono text-[10px] tracking-[0.25em] text-muted-foreground sm:text-[11px]">
       <span className="truncate">
-        <span className="text-foreground">DENNIS.NJOROGE</span>
-        <span className="hidden sm:inline"> / NO. 001 / PORTFOLIO / {profile.location}</span>
+        <span className="text-foreground">{name.toUpperCase().replace(/\s+/g, ".")}</span>
+        <span className="hidden sm:inline"> / NO. 001 / PORTFOLIO / {location}</span>
       </span>
       <span className="flex shrink-0 items-center gap-2 text-foreground">
         <span className="size-1.5 animate-pulse rounded-full bg-primary" />
@@ -35,7 +34,7 @@ function MetaBar() {
   );
 }
 
-function StackTerminal() {
+function StackTerminal({ signals }: { signals: Array<{ name: string; level: number }> }) {
   return (
     <TerminalWindow title="~/dennis/stack" live>
       <p className="text-foreground">
@@ -43,7 +42,7 @@ function StackTerminal() {
       </p>
       <p className="pt-1 pb-4 text-[11px] text-muted-foreground"># read-only · live signals</p>
       <div className="space-y-2.5">
-        {heroSignals.map((signal, i) => (
+        {signals.map((signal, i) => (
           <SignalBar key={signal.name} name={signal.name} level={signal.level} index={i} />
         ))}
       </div>
@@ -65,13 +64,14 @@ function StackTerminal() {
 }
 
 export default function Hero() {
+  const { profile, stats, heroSignals } = usePortfolioContent();
   return (
     <section className="relative overflow-hidden">
       {/* 3D network core floats behind the right column */}
       <HeroScene className="pointer-events-none absolute inset-y-0 right-[-20%] w-full opacity-70 md:right-[-8%] md:w-[70%] md:opacity-100" />
 
       <div className="relative mx-auto max-w-7xl px-5 pt-10 sm:px-8">
-        <MetaBar />
+        <MetaBar location={profile.location} name={`${profile.firstName} ${profile.lastName}`} />
 
         <div className="grid items-center gap-12 py-14 lg:grid-cols-[1.15fr_1fr] lg:py-20">
           <div className="space-y-8">
@@ -102,7 +102,7 @@ export default function Hero() {
             </motion.div>
 
             <motion.div {...rise(0.19)}>
-              <TypedRoles />
+              <TypedRoles roles={profile.roles} />
             </motion.div>
 
             <motion.p {...rise(0.22)} className="max-w-xl text-lg leading-relaxed text-foreground/75">
@@ -142,7 +142,7 @@ export default function Hero() {
           >
             {/* Portrait node overlaps the terminal's top edge */}
             <HeroPortrait className="absolute top-0 right-6 z-10 sm:right-10" />
-            <StackTerminal />
+            <StackTerminal signals={heroSignals} />
           </motion.div>
         </div>
 

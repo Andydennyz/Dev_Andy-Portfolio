@@ -1,0 +1,417 @@
+import { ConvexError, v } from "convex/values";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { isOwnerEmail } from "./shared/owner";
+
+const profileValidator = v.object({
+  firstName: v.string(),
+  lastName: v.string(),
+  handle: v.string(),
+  roles: v.array(v.string()),
+  location: v.string(),
+  base: v.string(),
+  since: v.number(),
+  email: v.string(),
+  phone: v.string(),
+  whatsapp: v.string(),
+  github: v.string(),
+  photoUrl: v.string(),
+  cvUrl: v.string(),
+  languages: v.array(v.string()),
+  summary: v.string(),
+  objective: v.string(),
+});
+
+const settingsValidator = v.object({
+  profile: profileValidator,
+  stats: v.array(v.object({ value: v.string(), label: v.string() })),
+  education: v.object({
+    degree: v.string(),
+    school: v.string(),
+    period: v.string(),
+    location: v.string(),
+  }),
+  heroSignals: v.array(v.object({ name: v.string(), level: v.number() })),
+  interests: v.array(v.string()),
+  strengths: v.array(v.string()),
+});
+
+const experienceValidator = v.object({
+  company: v.string(),
+  role: v.string(),
+  period: v.string(),
+  location: v.string(),
+  current: v.boolean(),
+  summary: v.string(),
+  tracks: v.array(v.object({
+    title: v.string(),
+    points: v.array(v.string()),
+  })),
+});
+
+const skillDomainValidator = v.object({
+  id: v.string(),
+  title: v.string(),
+  path: v.string(),
+  blurb: v.string(),
+  signals: v.array(v.object({ name: v.string(), level: v.number() })),
+  tools: v.array(v.string()),
+});
+
+const urlImageValidator = v.object({
+  type: v.literal("url"),
+  url: v.string(),
+  alt: v.string(),
+  caption: v.string(),
+});
+const storageImageValidator = v.object({
+  type: v.literal("storage"),
+  storageId: v.id("_storage"),
+  alt: v.string(),
+  caption: v.string(),
+});
+const projectImageValidator = v.union(urlImageValidator, storageImageValidator);
+
+const projectFieldsValidator = v.object({
+  slug: v.string(),
+  name: v.string(),
+  tagline: v.string(),
+  description: v.string(),
+  category: v.union(
+    v.literal("software"),
+    v.literal("web-development"),
+    v.literal("infrastructure"),
+    v.literal("research"),
+  ),
+  status: v.union(
+    v.literal("live"),
+    v.literal("in-development"),
+    v.literal("archived"),
+  ),
+  featured: v.boolean(),
+  year: v.number(),
+  technologies: v.array(v.string()),
+  highlights: v.array(v.string()),
+  codename: v.string(),
+  images: v.array(projectImageValidator),
+  links: v.array(v.object({
+    label: v.string(),
+    url: v.string(),
+    type: v.union(v.literal("github"), v.literal("live"), v.literal("docs")),
+  })),
+});
+const projectInputValidator = projectFieldsValidator.extend({
+  order: v.optional(v.number()),
+});
+const storedProjectValidator = projectFieldsValidator.extend({
+  order: v.number(),
+});
+const publicImageValidator = v.union(
+  urlImageValidator,
+  v.object({
+    type: v.literal("storage"),
+    storageId: v.id("_storage"),
+    alt: v.string(),
+    caption: v.string(),
+    url: v.union(v.string(), v.null()),
+  }),
+);
+const managerImageValidator = v.union(
+  urlImageValidator,
+  v.object({
+    type: v.literal("storage"),
+    storageId: v.id("_storage"),
+    alt: v.string(),
+    caption: v.string(),
+    previewUrl: v.union(v.string(), v.null()),
+  }),
+);
+const publicProjectValidator = storedProjectValidator.extend({
+  images: v.array(publicImageValidator),
+});
+const managerProjectValidator = storedProjectValidator.extend({
+  _id: v.id("projects"),
+  images: v.array(managerImageValidator),
+});
+const contentValidator = v.object({
+  settings: settingsValidator,
+  projects: v.array(publicProjectValidator),
+  experience: v.array(experienceValidator),
+  skillDomains: v.array(skillDomainValidator),
+});
+const managerContentValidator = v.object({
+  settings: settingsValidator,
+  projects: v.array(managerProjectValidator),
+  experience: v.array(experienceValidator),
+  skillDomains: v.array(skillDomainValidator),
+});
+
+const MAX_PROJECTS = 100;
+const MAX_EXPERIENCE = 100;
+const MAX_SKILL_DOMAINS = 100;
+
+type AuthCtx = Pick<QueryCtx, "auth"> | Pick<MutationCtx, "auth">;
+
+async function requireOwner(ctx: AuthCtx): Promise<void> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) {
+    throw new ConvexError({ code: "UNAUTHENTICATED", message: "Please sign in." });
+  }
+  if (!isOwnerEmail(identity.email)) {
+    throw new ConvexError({ code: "FORBIDDEN", message: "This content is private." });
+  }
+}
+
+function assertBounded<T>(values: T[], max: number, label: string): void {
+  if (values.length > max) {
+    throw new ConvexError({ code: "BAD_REQUEST", message: `Too many ${label}.` });
+  }
+}
+
+function assertValidProjectSlug(slug: string): void {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "Project slugs must use lowercase letters, numbers, and single hyphens.",
+    });
+  }
+}
+
+function assertUniqueProjectSlugs(projects: Array<{ slug: string }>): void {
+  const slugs = new Set<string>();
+  for (const project of projects) {
+    assertValidProjectSlug(project.slug);
+    if (slugs.has(project.slug)) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "Project slugs must be unique." });
+    }
+    slugs.add(project.slug);
+  }
+}
+
+async function getCollections(ctx: QueryCtx) {
+  const [settingsDoc, projectDocs, experienceDocs, skillDomainDocs] = await Promise.all([
+    ctx.db.query("contentSettings").withIndex("by_key", (q) => q.eq("key", "main")).unique(),
+    ctx.db.query("projects").withIndex("by_order").take(MAX_PROJECTS),
+    ctx.db.query("contentExperience").withIndex("by_order").take(MAX_EXPERIENCE),
+    ctx.db.query("contentSkillDomains").withIndex("by_order").take(MAX_SKILL_DOMAINS),
+  ]);
+  if (!settingsDoc) return null;
+
+  const projects = await Promise.all(projectDocs.map(async (project) => ({
+    _id: project._id,
+    slug: project.slug,
+    name: project.name,
+    tagline: project.tagline,
+    description: project.description,
+    category: project.category,
+    status: project.status,
+    featured: project.featured,
+    year: project.year,
+    technologies: project.technologies,
+    highlights: project.highlights,
+    codename: project.codename,
+    order: project.order,
+    links: project.links,
+    images: await Promise.all(project.images.map(async (image) => image.type === "storage"
+      ? { ...image, previewUrl: await ctx.storage.getUrl(image.storageId) }
+      : image)),
+  })));
+  const experience = experienceDocs.map(({ company, role, period, location, current, summary, tracks }) => ({
+    company, role, period, location, current, summary, tracks,
+  }));
+  const skillDomains = skillDomainDocs.map(({ domainId, title, path, blurb, signals, tools }) => ({
+    id: domainId, title, path, blurb, signals, tools,
+  }));
+  return { settings: settingsDoc.settings, projects, experience, skillDomains };
+}
+
+/** Public portfolio content. Storage-backed image URLs are resolved per read and never persisted. */
+export const getPublicContent = query({
+  args: {},
+  returns: v.union(v.null(), contentValidator),
+  handler: async (ctx) => {
+    const data = await getCollections(ctx);
+    if (!data) return null;
+    return {
+      ...data,
+      projects: await Promise.all(data.projects.map(async ({ _id: _ignoredId, ...project }) => ({
+        ...project,
+        images: await Promise.all(project.images.map(async (image) => image.type === "storage"
+          ? {
+            type: "storage" as const,
+            storageId: image.storageId,
+            alt: image.alt,
+            caption: image.caption,
+            url: image.previewUrl,
+          }
+          : image)),
+      }))),
+    };
+  },
+});
+
+/** Owner manager content includes document IDs and temporary image preview URLs. */
+export const getManagerContent = query({
+  args: {},
+  returns: v.union(v.null(), managerContentValidator),
+  handler: async (ctx) => {
+    await requireOwner(ctx);
+    return await getCollections(ctx);
+  },
+});
+
+export const initialize = mutation({
+  args: {
+    settings: settingsValidator,
+    projects: v.array(projectInputValidator),
+    experience: v.array(experienceValidator),
+    skillDomains: v.array(skillDomainValidator),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    const existing = await ctx.db.query("contentSettings")
+      .withIndex("by_key", (q) => q.eq("key", "main"))
+      .unique();
+    if (existing) {
+      throw new ConvexError({ code: "CONFLICT", message: "Portfolio content is already initialized." });
+    }
+    assertBounded(args.projects, MAX_PROJECTS, "projects");
+    assertBounded(args.experience, MAX_EXPERIENCE, "experience entries");
+    assertBounded(args.skillDomains, MAX_SKILL_DOMAINS, "skill domains");
+    assertUniqueProjectSlugs(args.projects);
+
+    await ctx.db.insert("contentSettings", { key: "main", settings: args.settings });
+    for (const [order, project] of args.projects.entries()) {
+      await ctx.db.insert("projects", { ...project, order: project.order ?? order });
+    }
+    for (const [order, item] of args.experience.entries()) {
+      await ctx.db.insert("contentExperience", { ...item, order });
+    }
+    const domainIds = new Set<string>();
+    for (const [order, domain] of args.skillDomains.entries()) {
+      if (domainIds.has(domain.id)) {
+        throw new ConvexError({ code: "BAD_REQUEST", message: "Skill domain IDs must be unique." });
+      }
+      domainIds.add(domain.id);
+      const { id, ...fields } = domain;
+      await ctx.db.insert("contentSkillDomains", { ...fields, domainId: id, order });
+    }
+    return null;
+  },
+});
+
+export const saveSettings = mutation({
+  args: { settings: settingsValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    const existing = await ctx.db.query("contentSettings")
+      .withIndex("by_key", (q) => q.eq("key", "main"))
+      .unique();
+    if (!existing) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Initialize portfolio content first." });
+    }
+    await ctx.db.patch("contentSettings", existing._id, { settings: args.settings });
+    return null;
+  },
+});
+
+export const saveProject = mutation({
+  args: {
+    id: v.optional(v.id("projects")),
+    project: projectInputValidator,
+  },
+  returns: v.id("projects"),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    assertValidProjectSlug(args.project.slug);
+    const matchingSlug = await ctx.db.query("projects")
+      .withIndex("by_slug", (q) => q.eq("slug", args.project.slug))
+      .unique();
+    if (matchingSlug && matchingSlug._id !== args.id) {
+      throw new ConvexError({ code: "CONFLICT", message: "A project with this slug already exists." });
+    }
+
+    if (args.id) {
+      const existing = await ctx.db.get("projects", args.id);
+      if (!existing) {
+        throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
+      }
+      await ctx.db.patch("projects", args.id, {
+        ...args.project,
+        order: args.project.order ?? existing.order,
+      });
+      return args.id;
+    }
+
+    const existingProjects = await ctx.db.query("projects").withIndex("by_order")
+      .order("desc").take(MAX_PROJECTS);
+    if (existingProjects.length >= MAX_PROJECTS) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "Project limit reached." });
+    }
+    const order = args.project.order ?? (existingProjects[0]?.order ?? -1) + 1;
+    return await ctx.db.insert("projects", { ...args.project, order });
+  },
+});
+
+export const deleteProject = mutation({
+  args: { id: v.id("projects") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    const project = await ctx.db.get("projects", args.id);
+    if (!project) return null;
+    // Storage files are deliberately retained: an image ID may be shared by other content.
+    await ctx.db.delete("projects", args.id);
+    return null;
+  },
+});
+
+export const saveExperience = mutation({
+  args: { experience: v.array(experienceValidator) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    assertBounded(args.experience, MAX_EXPERIENCE, "experience entries");
+    const existing = await ctx.db.query("contentExperience").withIndex("by_order")
+      .take(MAX_EXPERIENCE);
+    for (const item of existing) await ctx.db.delete("contentExperience", item._id);
+    for (const [order, item] of args.experience.entries()) {
+      await ctx.db.insert("contentExperience", { ...item, order });
+    }
+    return null;
+  },
+});
+
+export const saveSkillDomains = mutation({
+  args: { skillDomains: v.array(skillDomainValidator) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    assertBounded(args.skillDomains, MAX_SKILL_DOMAINS, "skill domains");
+    const ids = new Set<string>();
+    for (const domain of args.skillDomains) {
+      if (ids.has(domain.id)) {
+        throw new ConvexError({ code: "BAD_REQUEST", message: "Skill domain IDs must be unique." });
+      }
+      ids.add(domain.id);
+    }
+    const existing = await ctx.db.query("contentSkillDomains").withIndex("by_order")
+      .take(MAX_SKILL_DOMAINS);
+    for (const domain of existing) await ctx.db.delete("contentSkillDomains", domain._id);
+    for (const [order, domain] of args.skillDomains.entries()) {
+      const { id, ...fields } = domain;
+      await ctx.db.insert("contentSkillDomains", { ...fields, domainId: id, order });
+    }
+    return null;
+  },
+});
+
+export const generateUploadUrl = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    await requireOwner(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});

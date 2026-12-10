@@ -2,10 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import Reveal from "@/components/site/reveal.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { profile } from "@/lib/profile.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 
 /** Closing call to action shared by the home, about, skills and projects pages. */
 export default function CtaBand() {
+  const { profile } = usePortfolioContent();
   return (
     <section className="mx-auto max-w-7xl px-5 pb-24 sm:px-8">
       <Reveal className="relative overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(ellipse_at_top_right,oklch(0.5_0.2_282/0.45),transparent_60%),linear-gradient(to_bottom,var(--card),var(--background))] p-8 sm:p-14">

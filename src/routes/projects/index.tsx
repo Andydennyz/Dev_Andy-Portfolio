@@ -12,7 +12,7 @@ import {
   type ProjectCategory,
   type ProjectStatus,
 } from "@/lib/project-types.ts";
-import { projects } from "@/lib/projects.ts";
+import { usePortfolioContent } from "@/hooks/use-portfolio-content.ts";
 
 const categoryValues = ["all", ...Object.keys(CATEGORY_LABELS)] as [
   "all",
@@ -46,6 +46,7 @@ type CategoryFilter = (typeof categoryValues)[number];
 type StatusFilter = (typeof statusValues)[number];
 
 function ProjectsPage() {
+  const { projects } = usePortfolioContent();
   const { category = "all", status = "all", q = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
 
