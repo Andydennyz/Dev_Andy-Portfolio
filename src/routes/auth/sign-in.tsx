@@ -1,5 +1,6 @@
 import { handleSignInRoute } from "@usehercules/auth-tanstack";
 import { createFileRoute } from "@tanstack/react-router";
+import { OWNER_EMAIL } from "@/convex/shared/owner.ts";
 
 const BASE = "https://app.invalid";
 
@@ -23,13 +24,20 @@ export const Route = createFileRoute("/auth/sign-in")({
   server: {
     handlers: {
       // `maxAge: 0` in dev makes the preview ask for credentials every time.
-      GET: ({ request }) =>
-        handleSignInRoute({
+      GET: async ({ request }) => {
+        const requestUrl = new URL(request.url);
+        if (requestUrl.hostname === "localhost") {
+          requestUrl.hostname = "127.0.0.1";
+          return Response.redirect(requestUrl, 307);
+        }
+        return handleSignInRoute({
           maxAge: import.meta.env.DEV ? 0 : undefined,
+          loginHint: OWNER_EMAIL,
           returnPathname: resolveReturnTo(
-            new URL(request.url).searchParams.get("returnTo"),
+            requestUrl.searchParams.get("returnTo"),
           ),
-        })({ request }),
+        })({ request });
+      },
       ANY: () =>
         new Response(null, { status: 405, headers: { allow: "GET, HEAD" } }),
     },

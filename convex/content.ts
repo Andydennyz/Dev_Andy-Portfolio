@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { isOwnerEmail } from "./shared/owner";
+import { isOwnerIdentity } from "./shared/owner";
 
 const profileValidator = v.object({
   firstName: v.string(),
@@ -156,7 +156,7 @@ async function requireOwner(ctx: AuthCtx): Promise<void> {
   if (!identity) {
     throw new ConvexError({ code: "UNAUTHENTICATED", message: "Please sign in." });
   }
-  if (!isOwnerEmail(identity.email)) {
+  if (!isOwnerIdentity(identity)) {
     throw new ConvexError({ code: "FORBIDDEN", message: "This content is private." });
   }
 }

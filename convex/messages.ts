@@ -3,7 +3,7 @@ import { paginationOptsValidator } from "convex/server";
 import { internal } from "./_generated/api";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { RATE_LIMITS, validateContact } from "./shared/contact";
-import { isOwnerEmail } from "./shared/owner";
+import { isOwnerIdentity } from "./shared/owner";
 
 /** Public: anyone can send a message from the contact form. */
 export const send = mutation({
@@ -73,7 +73,7 @@ export const send = mutation({
 /** True only for the portfolio owner's signed-in account. */
 async function isOwner(ctx: QueryCtx): Promise<boolean> {
   const identity = await ctx.auth.getUserIdentity();
-  return identity !== null && isOwnerEmail(identity.email);
+  return isOwnerIdentity(identity);
 }
 
 async function requireOwner(ctx: QueryCtx): Promise<void> {
@@ -81,7 +81,7 @@ async function requireOwner(ctx: QueryCtx): Promise<void> {
   if (!identity) {
     throw new ConvexError({ code: "UNAUTHENTICATED", message: "Please sign in." });
   }
-  if (!isOwnerEmail(identity.email)) {
+  if (!isOwnerIdentity(identity)) {
     throw new ConvexError({ code: "FORBIDDEN", message: "This inbox is private." });
   }
 }

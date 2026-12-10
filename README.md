@@ -30,12 +30,16 @@ Register each public callback URL in the Hercules OIDC client, but configure
 only one `HERCULES_AUTH_REDIRECT_URI` per running app. In the deployed Worker's
 settings, set it to
 `https://dev-andy-portfolio.astrid-downloader.workers.dev/auth/callback`.
-Vite dev derives its callback from the request URL
-(`http://localhost:3000/auth/callback`).
-Docker defaults to `http://localhost:8081/auth/callback`; if you change the
+For local HTTP sign-in, register these loopback-IP callbacks in Hercules:
+`http://127.0.0.1:3000/auth/callback` for Vite and
+`http://127.0.0.1:8081/auth/callback` for Docker. Hercules rejects the
+`localhost` hostname for HTTP callbacks. The sign-in route redirects local
+`localhost` requests to `127.0.0.1` before starting authentication, keeping
+the app session cookie and callback on the same host.
+Docker defaults to `http://127.0.0.1:8081/auth/callback`; if you change the
 Docker host port, set `DOCKER_HERCULES_AUTH_REDIRECT_URI` to the matching
-callback URL when starting Compose. Do not put a comma-separated list of
-callbacks in an environment variable.
+`127.0.0.1` callback URL when starting Compose. Do not put a comma-separated
+list of callbacks in an environment variable.
 
 ## Run locally
 
@@ -52,7 +56,7 @@ callbacks in an environment variable.
    docker compose --env-file .env.local --env-file .env up --build
    ```
 
-3. Open [http://localhost:8081](http://localhost:8081). Set `NGINX_PORT` to
+3. Open [http://127.0.0.1:8081](http://127.0.0.1:8081). Set `NGINX_PORT` to
    choose a different host port if needed, for example `NGINX_PORT=8082`.
 4. Stop the containers with `docker compose down`.
 

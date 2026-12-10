@@ -1,14 +1,24 @@
 import { ConvexError } from "convex/values";
+import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import schema from "./schema";
+import { isOwnerIdentity } from "./shared/owner";
 
 export const updateCurrentUser = mutation({
   args: {},
+  returns: v.id("users"),
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new ConvexError({
         code: "UNAUTHENTICATED",
         message: "User not logged in",
+      });
+    }
+    if (!isOwnerIdentity(identity)) {
+      throw new ConvexError({
+        code: "FORBIDDEN",
+        message: "Only the portfolio owner can access this account.",
       });
     }
 
@@ -35,10 +45,17 @@ export const updateCurrentUser = mutation({
  */
 export const getCurrentUser = query({
   args: {},
+  returns: v.union(v.null(), schema.doc("users")),
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       return null;
+    }
+    if (!isOwnerIdentity(identity)) {
+      throw new ConvexError({
+        code: "FORBIDDEN",
+        message: "Only the portfolio owner can access this account.",
+      });
     }
     const user = await ctx.db
       .query("users")

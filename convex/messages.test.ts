@@ -73,7 +73,10 @@ describe("inbox access", () => {
     expect((await stranger.query(api.messages.list, args)).page).toHaveLength(0);
     expect(await stranger.query(api.messages.canViewInbox, {})).toBe(false);
 
-    const owner = t.withIdentity({ email: OWNER_EMAIL.toUpperCase() });
+    const owner = t.withIdentity({
+      email: OWNER_EMAIL.toUpperCase(),
+      emailVerified: true,
+    });
     expect((await owner.query(api.messages.list, args)).page).toHaveLength(1);
     expect(await owner.query(api.messages.canViewInbox, {})).toBe(true);
     vi.useRealTimers();
@@ -89,7 +92,7 @@ describe("inbox access", () => {
     await expect(stranger.mutation(api.messages.setRead, { id, read: true })).rejects.toThrow();
     await expect(stranger.mutation(api.messages.remove, { id })).rejects.toThrow();
 
-    const owner = t.withIdentity({ email: OWNER_EMAIL });
+    const owner = t.withIdentity({ email: OWNER_EMAIL, emailVerified: true });
     await owner.mutation(api.messages.setRead, { id, read: true });
     await owner.mutation(api.messages.remove, { id });
     expect(await countMessages(t)).toBe(0);

@@ -98,7 +98,10 @@ describe("portfolio content", () => {
   });
 
   it("allows owner initialization and settings saves; exposes public content", async () => {
-    const owner = setup().withIdentity({ email: OWNER_EMAIL.toUpperCase() });
+    const owner = setup().withIdentity({
+      email: OWNER_EMAIL.toUpperCase(),
+      emailVerified: true,
+    });
     await owner.mutation(api.content.initialize, initialContent);
 
     const updatedSettings = {
@@ -119,7 +122,7 @@ describe("portfolio content", () => {
   });
 
   it("rejects duplicate project slugs", async () => {
-    const owner = setup().withIdentity({ email: OWNER_EMAIL });
+    const owner = setup().withIdentity({ email: OWNER_EMAIL, emailVerified: true });
     await owner.mutation(api.content.initialize, initialContent);
 
     await expect(owner.mutation(api.content.saveProject, {
@@ -128,7 +131,7 @@ describe("portfolio content", () => {
   });
 
   it("rejects invalid project slugs", async () => {
-    const owner = setup().withIdentity({ email: OWNER_EMAIL });
+    const owner = setup().withIdentity({ email: OWNER_EMAIL, emailVerified: true });
     await owner.mutation(api.content.initialize, initialContent);
 
     await expect(owner.mutation(api.content.saveProject, {
@@ -142,7 +145,21 @@ describe("portfolio content", () => {
     const stranger = t.withIdentity({ email: "someone@example.com" });
     await expect(stranger.mutation(api.content.generateUploadUrl, {})).rejects.toThrow();
 
-    const owner = t.withIdentity({ email: OWNER_EMAIL });
+    const owner = t.withIdentity({ email: OWNER_EMAIL, emailVerified: true });
     expect(await owner.mutation(api.content.generateUploadUrl, {})).toMatch(/^https?:\/\//);
+  });
+
+  it("rejects the owner address when the provider has not verified it", async () => {
+    const unverifiedOwner = setup().withIdentity({
+      email: OWNER_EMAIL,
+      emailVerified: false,
+    });
+
+    await expect(
+      unverifiedOwner.mutation(api.content.initialize, initialContent),
+    ).rejects.toThrow();
+    await expect(
+      unverifiedOwner.query(api.content.getManagerContent, {}),
+    ).rejects.toThrow();
   });
 });
