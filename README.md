@@ -16,6 +16,12 @@ Cloudflare Pages does not run Docker containers. Use this Compose setup on a
 container host. The regular `npm run build` remains configured for the existing
 Cloudflare Worker deployment.
 
+For the deployed Worker, enable the `nodejs_compat_populate_process_env`
+compatibility flag so the auth SDK can read its runtime bindings through
+`process.env`. Configure the Hercules authority and client ID as Worker
+variables, and `HERCULES_AUTH_COOKIE_PASSWORD` as a Worker secret. Local `.env`
+values are not automatically copied to a deployed Worker.
+
 ## Run locally
 
 1. Run `npx convex dev` to generate `.env.local` with the public Convex URL.
