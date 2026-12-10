@@ -22,12 +22,23 @@ compatibility flag so the auth SDK can read its runtime bindings through
 variables, and `HERCULES_AUTH_COOKIE_PASSWORD` as a Worker secret. Local `.env`
 values are not automatically copied to a deployed Worker.
 
+Register each public callback URL in the Hercules OIDC client, but configure
+only one `HERCULES_AUTH_REDIRECT_URI` per running app. In the deployed Worker's
+settings, set it to
+`https://dev-andy-portfolio.astrid-downloader.workers.dev/auth/callback`.
+Vite dev derives its callback from the request URL
+(`http://localhost:3000/auth/callback`).
+Docker defaults to `http://localhost:8081/auth/callback`; if you change the
+Docker host port, set `DOCKER_HERCULES_AUTH_REDIRECT_URI` to the matching
+callback URL when starting Compose. Do not put a comma-separated list of
+callbacks in an environment variable.
+
 ## Run locally
 
 1. Run `npx convex dev` to generate `.env.local` with the public Convex URL.
-   The project `.env` should contain the Hercules OIDC settings and
-   `HERCULES_AUTH_COOKIE_PASSWORD` (a randomly generated value of at least 32
-   characters). Generate one with
+   The project `.env` should contain the Hercules OIDC authority and client ID,
+   plus `HERCULES_AUTH_COOKIE_PASSWORD` (a randomly generated value of at least
+   32 characters). Generate one with
    `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`
    and add it to `.env`; do not commit or share it. `VITE_CONVEX_URL` is
    included in the client build, so it must be provided when building the image.
@@ -43,4 +54,3 @@ values are not automatically copied to a deployed Worker.
 
 The Nginx container is the public entry point. The Node SSR service is only
 reachable on the Compose network.
-

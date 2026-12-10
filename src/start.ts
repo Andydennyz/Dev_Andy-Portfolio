@@ -14,7 +14,7 @@ export const startInstance = createStart(() => ({
   requestMiddleware: [
     csrfMiddleware,
     herculesAuthMiddleware({
-      redirectUri: process.env.HERCULES_AUTH_REDIRECT_URI,
+      redirectUri: process.env.HERCULES_AUTH_REDIRECT_URI || undefined,
     }),
   ],
 }));
