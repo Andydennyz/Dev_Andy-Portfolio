@@ -19,9 +19,12 @@ Cloudflare Worker deployment.
 ## Run locally
 
 1. Run `npx convex dev` to generate `.env.local` with the public Convex URL.
-   The project `.env` should contain the Hercules OIDC settings. `VITE_CONVEX_URL`
-   is included in the client build, so it must be provided when building the
-   image.
+   The project `.env` should contain the Hercules OIDC settings and
+   `HERCULES_AUTH_COOKIE_PASSWORD` (a randomly generated value of at least 32
+   characters). Generate one with
+   `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`
+   and add it to `.env`; do not commit or share it. `VITE_CONVEX_URL` is
+   included in the client build, so it must be provided when building the image.
 2. Build and start the containers:
 
    ```sh
