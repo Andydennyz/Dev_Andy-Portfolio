@@ -10,14 +10,14 @@ Cloudflare Worker deployment.
 
 ## Run locally
 
-1. Make sure `.env` contains `VITE_CONVEX_URL` with the public URL of your
-   Convex deployment. The app also needs its Hercules OIDC settings at runtime.
-   `VITE_CONVEX_URL` is included in the client build, so it must be provided
-   when building the image.
+1. Run `npx convex dev` to generate `.env.local` with the public Convex URL.
+   The project `.env` should contain the Hercules OIDC settings. `VITE_CONVEX_URL`
+   is included in the client build, so it must be provided when building the
+   image.
 2. Build and start the containers:
 
    ```sh
-   docker compose up --build
+   docker compose --env-file .env.local --env-file .env up --build
    ```
 
 3. Open [http://localhost:8080](http://localhost:8080).

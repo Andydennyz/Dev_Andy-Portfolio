@@ -31,7 +31,6 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly ALERT_SENDER_EMAIL: string | undefined;
-  readonly HERCULES_API_KEY: string;
   readonly HERCULES_OIDC_AUTHORITY: string;
   readonly HERCULES_OIDC_CLIENT_ID: string;
 };

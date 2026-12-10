@@ -4,16 +4,17 @@ import escapeHtml from "escape-html";
 import { Hercules } from "@usehercules/sdk";
 import { v } from "convex/values";
 import { env, internalAction } from "./_generated/server";
+import { herculesToken } from "./hercules";
 import { ALERT_RECIPIENT, OWNER_EMAIL } from "./shared/owner";
 
 /** Emails the owner about a new contact message. A failed send never blocks the inbox. */
 export const sendMessageAlert = internalAction({
   args: { name: v.string(), email: v.string(), topic: v.string(), body: v.string() },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
     // Defaults to the owner's own address once it is verified in the Email tab.
     const from = env.ALERT_SENDER_EMAIL ?? OWNER_EMAIL;
 
-    const hercules = new Hercules({ apiKey: env.HERCULES_API_KEY, apiVersion: "2025-12-09" });
+    const hercules = new Hercules({ apiKey: await herculesToken(ctx), apiVersion: "2025-12-09" });
     const name = escapeHtml(args.name);
     const email = escapeHtml(args.email);
     const topic = escapeHtml(args.topic);
