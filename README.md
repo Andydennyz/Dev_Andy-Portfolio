@@ -20,7 +20,8 @@ Cloudflare Worker deployment.
    docker compose --env-file .env.local --env-file .env up --build
    ```
 
-3. Open [http://localhost:8080](http://localhost:8080).
+3. Open [http://localhost:8081](http://localhost:8081). Set `NGINX_PORT` to
+   choose a different host port if needed, for example `NGINX_PORT=8082`.
 4. Stop the containers with `docker compose down`.
 
 The Nginx container is the public entry point. The Node SSR service is only

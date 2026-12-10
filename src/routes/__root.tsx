@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootComponent() {
-  const { convexClient, auth } = Route.useRouteContext();
+  const { convexClient, auth = { user: null } } = Route.useRouteContext();
   useAuthErrorToast(auth.user !== null);
   return (
     <ConvexAppProvider client={convexClient} initialAuth={auth}>
