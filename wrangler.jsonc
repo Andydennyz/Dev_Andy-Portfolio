@@ -6,6 +6,10 @@
     "nodejs_compat",
     "nodejs_compat_populate_process_env",
   ],
+  "vars": {
+    "HERCULES_OIDC_AUTHORITY": "https://01m9b081apfstqb51582f60paw.hercules-auth.com",
+    "HERCULES_OIDC_CLIENT_ID": "qocITmmyRzzQQcPcyIjlyTYJUflgAKUK"
+  },
   "main": "./src/server.ts",
   "observability": {
     "enabled": true,

@@ -18,9 +18,13 @@ Cloudflare Worker deployment.
 
 For the deployed Worker, enable the `nodejs_compat_populate_process_env`
 compatibility flag so the auth SDK can read its runtime bindings through
-`process.env`. Configure the Hercules authority and client ID as Worker
-variables, and `HERCULES_AUTH_COOKIE_PASSWORD` as a Worker secret. Local `.env`
-values are not automatically copied to a deployed Worker.
+`process.env`. The non-secret Hercules authority and client ID are declared in
+`wrangler.jsonc`, so Wrangler deployments keep them in sync. Store
+`HERCULES_AUTH_COOKIE_PASSWORD` as a Worker secret, not a plain variable or a
+`wrangler.jsonc` value. Create or update it with
+`npx wrangler secret put HERCULES_AUTH_COOKIE_PASSWORD` and enter the same value
+as in local `.env`; Worker secrets persist across deployments. Other local
+`.env` values are not automatically copied to a deployed Worker.
 
 Register each public callback URL in the Hercules OIDC client, but configure
 only one `HERCULES_AUTH_REDIRECT_URI` per running app. In the deployed Worker's
