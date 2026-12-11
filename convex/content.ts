@@ -70,9 +70,16 @@ const storageImageValidator = v.object({
   caption: v.string(),
 });
 const projectImageValidator = v.union(urlImageValidator, storageImageValidator);
+const projectVisibilityValidator = v.union(
+  v.literal("public"),
+  v.literal("unlisted"),
+  v.literal("draft"),
+);
 
 const projectFieldsValidator = v.object({
   slug: v.string(),
+  socialImage: v.optional(v.string()),
+  visibility: v.optional(projectVisibilityValidator),
   name: v.string(),
   tagline: v.string(),
   description: v.string(),
@@ -103,6 +110,8 @@ const projectInputValidator = projectFieldsValidator.extend({
   order: v.optional(v.number()),
 });
 const storedProjectValidator = projectFieldsValidator.extend({
+  socialImage: v.string(),
+  visibility: projectVisibilityValidator,
   order: v.number(),
 });
 const publicImageValidator = v.union(
@@ -199,6 +208,8 @@ async function getCollections(ctx: QueryCtx) {
   const projects = await Promise.all(projectDocs.map(async (project) => ({
     _id: project._id,
     slug: project.slug,
+    socialImage: project.socialImage ?? "",
+    visibility: project.visibility ?? "public",
     name: project.name,
     tagline: project.tagline,
     description: project.description,
@@ -233,19 +244,79 @@ export const getPublicContent = query({
     if (!data) return null;
     return {
       ...data,
-      projects: await Promise.all(data.projects.map(async ({ _id: _ignoredId, ...project }) => ({
-        ...project,
-        images: await Promise.all(project.images.map(async (image) => image.type === "storage"
-          ? {
-            type: "storage" as const,
-            storageId: image.storageId,
-            alt: image.alt,
-            caption: image.caption,
-            url: image.previewUrl,
-          }
-          : image)),
-      }))),
+      projects: await Promise.all(data.projects
+        .filter((project) => project.visibility === "public")
+        .map(async ({ _id: _ignoredId, ...project }) => ({
+          ...project,
+          images: await Promise.all(project.images.map(async (image) => image.type === "storage"
+            ? {
+              type: "storage" as const,
+              storageId: image.storageId,
+              alt: image.alt,
+              caption: image.caption,
+              url: image.previewUrl,
+            }
+            : image)),
+        }))),
     };
+  },
+});
+
+/** A public or unlisted project can be read by its slug; drafts remain private. */
+export const getPublicProjectBySlug = query({
+  args: { slug: v.string() },
+  returns: v.union(v.null(), publicProjectValidator),
+  handler: async (ctx, args) => {
+    const project = await ctx.db.query("projects")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .unique();
+    if (!project || (project.visibility ?? "public") === "draft") return null;
+
+    return {
+      slug: project.slug,
+      socialImage: project.socialImage ?? "",
+      visibility: project.visibility ?? "public",
+      images: await Promise.all(project.images.map(async (image) => image.type === "storage"
+        ? {
+          type: "storage" as const,
+          storageId: image.storageId,
+          alt: image.alt,
+          caption: image.caption,
+          url: await ctx.storage.getUrl(image.storageId),
+        }
+        : image)),
+      name: project.name,
+      tagline: project.tagline,
+      description: project.description,
+      category: project.category,
+      status: project.status,
+      featured: project.featured,
+      year: project.year,
+      technologies: project.technologies,
+      highlights: project.highlights,
+      codename: project.codename,
+      links: project.links,
+      order: project.order,
+    };
+  },
+});
+
+/** Public project slugs for the sitemap; null means content has not been imported yet. */
+export const getPublicProjectSlugs = query({
+  args: {},
+  returns: v.union(v.null(), v.array(v.string())),
+  handler: async (ctx) => {
+    const settings = await ctx.db.query("contentSettings")
+      .withIndex("by_key", (q) => q.eq("key", "main"))
+      .unique();
+    if (!settings) return null;
+
+    const projects = await ctx.db.query("projects")
+      .withIndex("by_order")
+      .take(MAX_PROJECTS);
+    return projects
+      .filter((project) => (project.visibility ?? "public") === "public")
+      .map((project) => project.slug);
   },
 });
 
@@ -282,7 +353,12 @@ export const initialize = mutation({
 
     await ctx.db.insert("contentSettings", { key: "main", settings: args.settings });
     for (const [order, project] of args.projects.entries()) {
-      await ctx.db.insert("projects", { ...project, order: project.order ?? order });
+      await ctx.db.insert("projects", {
+        ...project,
+        socialImage: project.socialImage ?? "",
+        visibility: project.visibility ?? "public",
+        order: project.order ?? order,
+      });
     }
     for (const [order, item] of args.experience.entries()) {
       await ctx.db.insert("contentExperience", { ...item, order });
@@ -339,6 +415,8 @@ export const saveProject = mutation({
       }
       await ctx.db.patch("projects", args.id, {
         ...args.project,
+        socialImage: args.project.socialImage ?? existing.socialImage ?? "",
+        visibility: args.project.visibility ?? existing.visibility ?? "public",
         order: args.project.order ?? existing.order,
       });
       return args.id;
@@ -350,7 +428,12 @@ export const saveProject = mutation({
       throw new ConvexError({ code: "BAD_REQUEST", message: "Project limit reached." });
     }
     const order = args.project.order ?? (existingProjects[0]?.order ?? -1) + 1;
-    return await ctx.db.insert("projects", { ...args.project, order });
+    return await ctx.db.insert("projects", {
+      ...args.project,
+      socialImage: args.project.socialImage ?? "",
+      visibility: args.project.visibility ?? "public",
+      order,
+    });
   },
 });
 

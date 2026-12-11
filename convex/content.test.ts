@@ -114,6 +114,10 @@ describe("portfolio content", () => {
     expect(result?.settings.profile.firstName).toBe("Andy");
     expect(result?.settings.education.school).toBe("University of Eldoret");
     expect(result?.projects[0]?.slug).toBe("portfolio");
+    expect(result?.projects[0]?.socialImage).toBe("");
+    expect(await owner.query(api.content.getPublicProjectSlugs, {})).toEqual([
+      "portfolio",
+    ]);
     expect(result?.experience[0]?.company).toBe("Example Co");
     expect(result?.skillDomains[0]?.id).toBe("software");
 
@@ -137,6 +141,59 @@ describe("portfolio content", () => {
     await expect(owner.mutation(api.content.saveProject, {
       project: { ...project, slug: "Portfolio project" },
     })).rejects.toThrow(/lowercase letters, numbers, and single hyphens/);
+  });
+
+  it("keeps unlisted projects link-accessible and hides drafts from public queries", async () => {
+    const owner = setup().withIdentity({ email: OWNER_EMAIL, emailVerified: true });
+    await owner.mutation(api.content.initialize, initialContent);
+    await owner.mutation(api.content.saveProject, {
+      project: {
+        ...project,
+        slug: "unlisted-project",
+        socialImage: "https://example.com/unlisted-preview.jpg",
+        visibility: "unlisted",
+      },
+    });
+    await owner.mutation(api.content.saveProject, {
+      project: { ...project, slug: "draft-project", visibility: "draft" },
+    });
+
+    const publicContent = await owner.query(api.content.getPublicContent, {});
+    expect(publicContent?.projects.map((item) => item.slug)).toEqual(["portfolio"]);
+    expect(publicContent?.projects[0]?.visibility).toBe("public");
+
+    const unlisted = await owner.query(api.content.getPublicProjectBySlug, {
+      slug: "unlisted-project",
+    });
+    expect(unlisted?.visibility).toBe("unlisted");
+    expect(unlisted?.socialImage).toBe(
+      "https://example.com/unlisted-preview.jpg",
+    );
+    expect(await owner.query(api.content.getPublicProjectBySlug, {
+      slug: "draft-project",
+    })).toBeNull();
+
+    const managerContent = await owner.query(api.content.getManagerContent, {});
+    expect(managerContent?.projects.map((item) => item.visibility)).toEqual([
+      "public",
+      "unlisted",
+      "draft",
+    ]);
+    expect(
+      await owner.query(api.content.getPublicProjectSlugs, {}),
+    ).toEqual(["portfolio"]);
+
+    const publicProject = managerContent?.projects.find(
+      (item) => item.slug === "portfolio",
+    );
+    if (!publicProject) throw new Error("Expected the seeded portfolio project.");
+    await owner.mutation(api.content.saveProject, {
+      id: publicProject._id,
+      project: { ...project, visibility: "draft" },
+    });
+    expect(await owner.query(api.content.getPublicProjectBySlug, {
+      slug: "portfolio",
+    })).toBeNull();
   });
 
   it("requires the owner to generate upload URLs", async () => {

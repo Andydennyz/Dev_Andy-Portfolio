@@ -5,6 +5,7 @@ export type ProjectCategory =
   | "research";
 
 export type ProjectStatus = "live" | "in-development" | "archived";
+export type ProjectVisibility = "public" | "unlisted" | "draft";
 
 export type ProjectLink = {
   label: string;
@@ -20,6 +21,8 @@ export type ProjectImage = {
 
 export type Project = {
   slug: string;
+  socialImage?: string;
+  visibility?: ProjectVisibility;
   name: string;
   tagline: string;
   description: string;
@@ -35,6 +38,10 @@ export type Project = {
   images: ProjectImage[];
   links: ProjectLink[];
 };
+
+export function isPublicProject(project: Pick<Project, "visibility">): boolean {
+  return project.visibility === undefined || project.visibility === "public";
+}
 
 export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
   software: "Software",

@@ -134,8 +134,8 @@ export default function NetworkScene() {
   return (
     <Canvas
       camera={{ position: [0, 0, 6.2], fov: 45 }}
-      dpr={[1, 1.75]}
-      gl={{ antialias: true, alpha: true }}
+      dpr={[1, 1.25]}
+      gl={{ antialias: false, alpha: true, powerPreference: "low-power" }}
       // Let the window drive the pointer so the core reacts anywhere on the hero.
       eventSource={typeof document !== "undefined" ? document.body : undefined}
       eventPrefix="client"

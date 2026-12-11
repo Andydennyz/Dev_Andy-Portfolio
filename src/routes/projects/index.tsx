@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input.tsx";
 import {
   CATEGORY_LABELS,
   STATUS_LABELS,
+  isPublicProject,
   type ProjectCategory,
   type ProjectStatus,
 } from "@/lib/project-types.ts";
@@ -47,6 +48,7 @@ type StatusFilter = (typeof statusValues)[number];
 
 function ProjectsPage() {
   const { projects } = usePortfolioContent();
+  const publicProjects = projects.filter(isPublicProject);
   const { category = "all", status = "all", q = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
 
@@ -59,7 +61,7 @@ function ProjectsPage() {
   };
 
   const query = q.trim().toLowerCase();
-  const filtered = projects.filter((project) => {
+  const filtered = publicProjects.filter((project) => {
     if (category !== "all" && project.category !== category) return false;
     if (status !== "all" && project.status !== status) return false;
     if (!query) return true;
@@ -75,8 +77,8 @@ function ProjectsPage() {
       label: value === "all" ? "All" : CATEGORY_LABELS[value],
       count:
         value === "all"
-          ? projects.length
-          : projects.filter((p) => p.category === value).length,
+          ? publicProjects.length
+          : publicProjects.filter((p) => p.category === value).length,
     }))
     // Hide categories with no projects yet; they appear once one is added.
     .filter((option) => option.count > 0);
@@ -128,7 +130,7 @@ function ProjectsPage() {
           </div>
         </div>
         <p className="pb-5 font-mono text-[11px] tracking-[0.2em] text-muted-foreground">
-          {filtered.length} / {projects.length} RESULTS
+          {filtered.length} / {publicProjects.length} RESULTS
         </p>
         <ProjectGrid projects={filtered} />
       </section>

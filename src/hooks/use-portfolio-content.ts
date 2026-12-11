@@ -50,6 +50,7 @@ export function usePortfolioContent() {
 
   return {
     isLoaded: content !== undefined,
+    hasManagedContent: content !== undefined && content !== null,
     profile: (content?.settings?.profile ?? defaultProfile) as PortfolioProfile,
     stats: (content?.settings?.stats ?? defaultStats) as PortfolioStat[],
     education: (content?.settings?.education ?? defaultEducation) as Education,

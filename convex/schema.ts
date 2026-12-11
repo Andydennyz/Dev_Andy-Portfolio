@@ -64,6 +64,12 @@ export default defineSchema({
 
   projects: defineTable({
     slug: v.string(),
+    socialImage: v.optional(v.string()),
+    visibility: v.optional(v.union(
+      v.literal("public"),
+      v.literal("unlisted"),
+      v.literal("draft"),
+    )),
     name: v.string(),
     tagline: v.string(),
     description: v.string(),
@@ -106,6 +112,25 @@ export default defineSchema({
   })
     .index("by_slug", ["slug"])
     .index("by_order", ["order"]),
+
+  articles: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    excerpt: v.string(),
+    bodyMarkdown: v.string(),
+    tags: v.array(v.string()),
+    visibility: v.union(
+      v.literal("public"),
+      v.literal("unlisted"),
+      v.literal("draft"),
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    publishedAt: v.optional(v.number()),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_visibility_and_publishedAt", ["visibility", "publishedAt"])
+    .index("by_updatedAt", ["updatedAt"]),
 
   users: defineTable({
     tokenIdentifier: v.string(),
