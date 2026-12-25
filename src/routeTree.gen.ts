@@ -23,6 +23,8 @@ import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
 import { Route as ProjectsSlugRouteImport } from './routes/projects/$slug'
 import { Route as WritingIndexRouteImport } from './routes/writing/index'
 import { Route as WritingSlugRouteImport } from './routes/writing/$slug'
+import { Route as ApiUpdatesSlugRouteImport } from './routes/api/updates/$slug'
+import { Route as DownloadsSlugDownloadDotapkRouteImport } from './routes/downloads/$slug/download[.]apk'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +96,17 @@ const WritingSlugRoute = WritingSlugRouteImport.update({
   path: '/writing/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUpdatesSlugRoute = ApiUpdatesSlugRouteImport.update({
+  id: '/api/updates/$slug',
+  path: '/api/updates/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadsSlugDownloadDotapkRoute =
+  DownloadsSlugDownloadDotapkRouteImport.update({
+    id: '/downloads/$slug/download.apk',
+    path: '/downloads/$slug/download.apk',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -110,6 +123,8 @@ export interface FileRoutesByFullPath {
   '/inbox/': typeof InboxIndexRoute
   '/projects/': typeof ProjectsIndexRoute
   '/writing/': typeof WritingIndexRoute
+  '/api/updates/$slug': typeof ApiUpdatesSlugRoute
+  '/downloads/$slug/download.apk': typeof DownloadsSlugDownloadDotapkRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -126,6 +141,8 @@ export interface FileRoutesByTo {
   '/inbox': typeof InboxIndexRoute
   '/projects': typeof ProjectsIndexRoute
   '/writing': typeof WritingIndexRoute
+  '/api/updates/$slug': typeof ApiUpdatesSlugRoute
+  '/downloads/$slug/download.apk': typeof DownloadsSlugDownloadDotapkRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +160,8 @@ export interface FileRoutesById {
   '/inbox/': typeof InboxIndexRoute
   '/projects/': typeof ProjectsIndexRoute
   '/writing/': typeof WritingIndexRoute
+  '/api/updates/$slug': typeof ApiUpdatesSlugRoute
+  '/downloads/$slug/download.apk': typeof DownloadsSlugDownloadDotapkRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,6 +180,8 @@ export interface FileRouteTypes {
     | '/inbox/'
     | '/projects/'
     | '/writing/'
+    | '/api/updates/$slug'
+    | '/downloads/$slug/download.apk'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -177,6 +198,8 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/projects'
     | '/writing'
+    | '/api/updates/$slug'
+    | '/downloads/$slug/download.apk'
   id:
     | '__root__'
     | '/'
@@ -193,6 +216,8 @@ export interface FileRouteTypes {
     | '/inbox/'
     | '/projects/'
     | '/writing/'
+    | '/api/updates/$slug'
+    | '/downloads/$slug/download.apk'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -210,6 +235,8 @@ export interface RootRouteChildren {
   InboxIndexRoute: typeof InboxIndexRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
   WritingIndexRoute: typeof WritingIndexRoute
+  ApiUpdatesSlugRoute: typeof ApiUpdatesSlugRoute
+  DownloadsSlugDownloadDotapkRoute: typeof DownloadsSlugDownloadDotapkRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -312,6 +339,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WritingSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/updates/$slug': {
+      id: '/api/updates/$slug'
+      path: '/api/updates/$slug'
+      fullPath: '/api/updates/$slug'
+      preLoaderRoute: typeof ApiUpdatesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/downloads/$slug/download.apk': {
+      id: '/downloads/$slug/download.apk'
+      path: '/downloads/$slug/download.apk'
+      fullPath: '/downloads/$slug/download.apk'
+      preLoaderRoute: typeof DownloadsSlugDownloadDotapkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -330,6 +371,8 @@ const rootRouteChildren: RootRouteChildren = {
   InboxIndexRoute: InboxIndexRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
   WritingIndexRoute: WritingIndexRoute,
+  ApiUpdatesSlugRoute: ApiUpdatesSlugRoute,
+  DownloadsSlugDownloadDotapkRoute: DownloadsSlugDownloadDotapkRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

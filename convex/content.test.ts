@@ -206,6 +206,65 @@ describe("portfolio content", () => {
     expect(await owner.mutation(api.content.generateUploadUrl, {})).toMatch(/^https?:\/\//);
   });
 
+  it("publishes Android releases and rejects non-increasing version codes", async () => {
+    const owner = setup().withIdentity({ email: OWNER_EMAIL, emailVerified: true });
+    await owner.mutation(api.content.initialize, {
+      ...initialContent,
+      projects: [{ ...project, category: "software" as const }],
+    });
+    const managerContent = await owner.query(api.content.getManagerContent, {});
+    const storedProject = managerContent?.projects[0];
+    if (!storedProject) throw new Error("Expected the seeded software project.");
+    expect(await owner.query(api.content.getPublicAndroidReleaseBySlug, {
+      slug: "portfolio",
+    })).toBeNull();
+
+    const storageId = await owner.run((ctx) =>
+      ctx.storage.store(new Blob(["apk"], {
+        type: "application/vnd.android.package-archive",
+      })),
+    );
+    const release = {
+      storageId,
+      versionCode: 12,
+      versionName: "1.0.11",
+      releaseNotes: "Improvements and fixes",
+    };
+    const stranger = setup().withIdentity({ email: "someone@example.com" });
+    await expect(stranger.mutation(api.content.publishAndroidRelease, {
+      id: storedProject._id,
+      release,
+    })).rejects.toThrow();
+    await owner.mutation(api.content.publishAndroidRelease, {
+      id: storedProject._id,
+      release,
+    });
+
+    const publicProject = await owner.query(
+      api.content.getPublicProjectBySlug,
+      { slug: "portfolio" },
+    );
+    expect(publicProject?.androidRelease).toEqual({
+      versionCode: release.versionCode,
+      versionName: release.versionName,
+      releaseNotes: release.releaseNotes,
+    });
+    expect((await owner.query(api.content.getPublicContent, {}))
+      ?.projects[0]?.androidRelease).toEqual(publicProject?.androidRelease);
+    expect(await owner.query(api.content.getPublicAndroidReleaseBySlug, {
+      slug: "portfolio",
+    })).toMatchObject({
+      versionCode: release.versionCode,
+      versionName: release.versionName,
+      releaseNotes: release.releaseNotes,
+    });
+
+    await expect(owner.mutation(api.content.publishAndroidRelease, {
+      id: storedProject._id,
+      release: { ...release, versionCode: 12 },
+    })).rejects.toThrow(/versionCode must be a positive integer higher/);
+  });
+
   it("rejects the owner address when the provider has not verified it", async () => {
     const unverifiedOwner = setup().withIdentity({
       email: OWNER_EMAIL,

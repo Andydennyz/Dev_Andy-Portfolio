@@ -77,6 +77,7 @@ function PageSkeleton() {
 function ManagerWorkspace({ content }: { content: ManagerContent }) {
   const saveSettings = useMutation(api.content.saveSettings);
   const saveProject = useMutation(api.content.saveProject);
+  const publishAndroidRelease = useMutation(api.content.publishAndroidRelease);
   const deleteProject = useMutation(api.content.deleteProject);
   const saveExperience = useMutation(api.content.saveExperience);
   const saveSkillDomains = useMutation(api.content.saveSkillDomains);
@@ -110,7 +111,11 @@ function ManagerWorkspace({ content }: { content: ManagerContent }) {
 
     const project = content.projects.find((item) => item._id === id);
     if (!project) throw new Error("This project no longer exists. Refresh and try again.");
-    const { _id: _ignoredId, ...existing } = project;
+    const {
+      _id: _ignoredId,
+      androidRelease: _ignoredAndroidRelease,
+      ...existing
+    } = project;
     const images = [
       ...existing.images.map((image) =>
         image.type === "storage"
@@ -130,6 +135,41 @@ function ManagerWorkspace({ content }: { content: ManagerContent }) {
       },
     ];
     await saveProject({ id, project: { ...existing, images } });
+  }
+
+  async function uploadAndroidRelease(
+    id: Id<"projects">,
+    file: File,
+    versionCode: number,
+    versionName: string,
+    releaseNotes: string,
+  ) {
+    const uploadUrl = await generateUploadUrl({});
+    const response = await fetch(uploadUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/vnd.android.package-archive" },
+      body: file,
+    });
+    if (!response.ok) throw new Error("APK upload failed. Try again.");
+    const result: unknown = await response.json();
+    if (
+      typeof result !== "object" ||
+      result === null ||
+      !("storageId" in result) ||
+      typeof result.storageId !== "string"
+    ) {
+      throw new Error("APK upload returned an invalid storage ID.");
+    }
+
+    await publishAndroidRelease({
+      id,
+      release: {
+        storageId: result.storageId as Id<"_storage">,
+        versionCode,
+        versionName,
+        releaseNotes,
+      },
+    });
   }
 
   async function removeProject(id: Id<"projects">) {
@@ -178,6 +218,15 @@ function ManagerWorkspace({ content }: { content: ManagerContent }) {
             onSave={(value) => saveProject({ id: project._id, project: toProjectInput(value) })}
             onDelete={() => removeProject(project._id)}
             onUpload={(file, alt, caption) => uploadImage(project._id, file, alt, caption)}
+            onUploadAndroidRelease={(file, versionCode, versionName, releaseNotes) =>
+              uploadAndroidRelease(
+                project._id,
+                file,
+                versionCode,
+                versionName,
+                releaseNotes,
+              )
+            }
           />
         ))}
       </TabsContent>

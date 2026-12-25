@@ -50,6 +50,7 @@ export const EMPTY_PROJECT: ProjectDraft = {
   codename: "",
   images: [],
   links: [],
+  androidRelease: undefined,
   order: 0,
 };
 
@@ -253,6 +254,7 @@ function ProjectForm({
   onSave,
   onDelete,
   onUpload,
+  onUploadAndroidRelease,
 }: {
   initialValue: ProjectDraft;
   title: string;
@@ -260,11 +262,23 @@ function ProjectForm({
   onSave: (value: ProjectDraft) => Promise<unknown>;
   onDelete?: () => Promise<unknown>;
   onUpload?: (file: File, alt: string, caption: string) => Promise<void>;
+  onUploadAndroidRelease?: (
+    file: File,
+    versionCode: number,
+    versionName: string,
+    releaseNotes: string,
+  ) => Promise<void>;
 }) {
   const [project, setProject] = useState(initialValue);
   const [alt, setAlt] = useState("");
   const [caption, setCaption] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [releaseVersionCode, setReleaseVersionCode] = useState(
+    (initialValue.androidRelease?.versionCode ?? 0) + 1,
+  );
+  const [releaseVersionName, setReleaseVersionName] = useState("");
+  const [releaseNotes, setReleaseNotes] = useState("");
+  const [uploadingRelease, setUploadingRelease] = useState(false);
 
   function update<K extends keyof ProjectDraft>(
     key: K,
@@ -306,6 +320,43 @@ function ProjectForm({
       );
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function uploadAndroidRelease(file?: File) {
+    if (!file || !onUploadAndroidRelease) return;
+    if (!file.name.toLowerCase().endsWith(".apk")) {
+      toast.error("Choose an Android APK file.");
+      return;
+    }
+    if (!Number.isSafeInteger(releaseVersionCode) || releaseVersionCode < 1) {
+      toast.error("Version code must be a positive whole number.");
+      return;
+    }
+    if (!releaseVersionName.trim()) {
+      toast.error("Enter the release version name.");
+      return;
+    }
+    setUploadingRelease(true);
+    try {
+      await onUploadAndroidRelease(
+        file,
+        releaseVersionCode,
+        releaseVersionName.trim(),
+        releaseNotes,
+      );
+      setReleaseVersionCode((current) => current + 1);
+      setReleaseVersionName("");
+      setReleaseNotes("");
+      toast.success("Android release uploaded and published");
+    } catch (reason) {
+      toast.error(
+        reason instanceof Error
+          ? reason.message
+          : "Could not publish this Android release.",
+      );
+    } finally {
+      setUploadingRelease(false);
     }
   }
 
@@ -680,6 +731,68 @@ function ProjectForm({
         ) : null}
       </section>
 
+      {onUploadAndroidRelease && project.category === "software" ? (
+        <section className="space-y-4">
+          <SectionHeading
+            title="Android app release"
+            description="Upload an APK to publish it on this project's page and update manifest."
+          />
+          {project.androidRelease ? (
+            <p className="rounded-md border border-white/10 bg-background/40 p-3 text-sm text-muted-foreground">
+              Current release: {project.androidRelease.versionName} (version
+              code {project.androidRelease.versionCode}). Manifest:{" "}
+              <code>/api/updates/{project.slug}</code>
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No Android release has been published for this project yet.
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Android version code" hint="Must exceed the installed app's code and every published release.">
+              <Input
+                type="number"
+                min={1}
+                step={1}
+                value={releaseVersionCode}
+                onChange={(event) => setReleaseVersionCode(Number(event.target.value))}
+              />
+            </Field>
+            <Field label="Android version name">
+              <Input
+                value={releaseVersionName}
+                onChange={(event) => setReleaseVersionName(event.target.value)}
+                placeholder="e.g. 1.0.11"
+              />
+            </Field>
+          </div>
+          <Field label="Release notes">
+            <Textarea
+              value={releaseNotes}
+              onChange={(event) => setReleaseNotes(event.target.value)}
+              className="min-h-20 resize-y"
+              maxLength={5000}
+              placeholder="Improvements and fixes"
+            />
+          </Field>
+          <Input
+            type="file"
+            accept=".apk,application/vnd.android.package-archive"
+            disabled={uploadingRelease}
+            aria-label={`Upload Android APK for ${project.name}`}
+            onChange={(event) => {
+              void uploadAndroidRelease(event.target.files?.[0]);
+              event.currentTarget.value = "";
+            }}
+          />
+          {uploadingRelease ? (
+            <p className="text-xs text-muted-foreground">
+              Uploading and publishing APK…
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
         {onDelete ? (
           <Button
@@ -742,11 +855,18 @@ export function ExistingProjectEditor({
   onSave,
   onDelete,
   onUpload,
+  onUploadAndroidRelease,
 }: {
   project: ManagerProject;
   onSave: (project: ProjectDraft) => Promise<unknown>;
   onDelete: () => Promise<unknown>;
   onUpload: (file: File, alt: string, caption: string) => Promise<void>;
+  onUploadAndroidRelease: (
+    file: File,
+    versionCode: number,
+    versionName: string,
+    releaseNotes: string,
+  ) => Promise<void>;
 }) {
   const { _id, ...draft } = project;
   return (
@@ -809,6 +929,7 @@ export function ExistingProjectEditor({
           onSave={onSave}
           onDelete={onDelete}
           onUpload={onUpload}
+          onUploadAndroidRelease={onUploadAndroidRelease}
         />
       </div>
     </details>
@@ -1462,8 +1583,9 @@ export function SkillsEditor({
 }
 
 export function toProjectInput(project: ProjectDraft) {
+  const { androidRelease: _ignoredAndroidRelease, ...fields } = project;
   return {
-    ...project,
+    ...fields,
     images: project.images.map((image) =>
       image.type === "storage"
         ? {

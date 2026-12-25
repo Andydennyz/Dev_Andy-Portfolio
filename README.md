@@ -6,6 +6,35 @@ projects, experience and skills into Convex. Manager edits publish immediately.
 Project details are edited as JSON; create a project before uploading images,
 which are stored in Convex.
 
+## Publishing Android app downloads and updates
+
+1. In `/manage`, create or open a project with the **Software** category and
+   public or unlisted visibility.
+2. In **Android app release**, enter a version name and a `versionCode` higher
+   than the installed app and any currently published release, add release
+   notes, and choose the signed `.apk`. The upload is stored in Convex and is
+   immediately available from the project's detail page and download button.
+3. Configure the Android app's
+   `VITE_ANDROID_UPDATE_MANIFEST_URL` to
+   `https://dev-andy-portfolio.astrid-downloader.workers.dev/api/updates/<project-slug>`
+   (for example, `.../api/updates/mediadock`).
+
+The manifest is generated from the latest published APK and has this shape:
+
+```json
+{
+  "versionCode": 12,
+  "versionName": "1.0.11",
+  "downloadUrl": "https://your-website.com/downloads/mediadock/download.apk",
+  "releaseNotes": "Improvements and fixes"
+}
+```
+
+The APK download URL is stable across releases; publishing a newer APK updates
+the manifest and what that URL serves. Android updates require a higher
+`versionCode` and the same signing key as the installed app. Keep the signing
+key private and verify a release APK before uploading it.
+
 # Docker
 
 This project uses TanStack Start SSR and server-side authentication. The Docker

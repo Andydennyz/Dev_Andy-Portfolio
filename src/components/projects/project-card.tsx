@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { ArrowUpRight, Globe, Star } from "lucide-react";
+import { ArrowUpRight, Download, Globe, Star } from "lucide-react";
 import { GithubLogo } from "@phosphor-icons/react";
 import type { Project } from "@/lib/project-types.ts";
 import { CATEGORY_LABELS } from "@/lib/project-types.ts";
@@ -115,6 +115,15 @@ export default function ProjectCard({ project, index }: ProjectCardProps) {
                 <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
               <div className="flex items-center gap-2">
+              {project.category === "software" && project.androidRelease ? (
+                <a
+                  href={`/downloads/${encodeURIComponent(project.slug)}/download.apk`}
+                  aria-label={`Download ${project.name} for Android`}
+                  className="relative z-10 grid size-8 cursor-pointer place-items-center rounded-md border border-white/10 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                >
+                  <Download className="size-4" />
+                </a>
+              ) : null}
               {live ? (
                 <a
                   href={live.url}

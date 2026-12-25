@@ -1,6 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Globe } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Download, Globe } from "lucide-react";
 import { GithubLogo } from "@phosphor-icons/react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api.js";
@@ -169,6 +169,19 @@ function ProjectDetailsPage() {
                   className="font-mono text-xs tracking-[0.15em] uppercase"
                 >
                   <Globe /> Visit live site <ArrowUpRight />
+                </Button>
+              ) : null}
+              {project.category === "software" && project.androidRelease ? (
+                <Button
+                  render={<a href={`/downloads/${encodeURIComponent(project.slug)}/download.apk`} />}
+                  nativeButton={false}
+                  variant="secondary"
+                  className="font-mono text-xs tracking-[0.15em] uppercase"
+                >
+                  <Download /> Download Android app
+                  <span className="text-[10px] text-muted-foreground">
+                    v{project.androidRelease.versionName}
+                  </span>
                 </Button>
               ) : null}
               {github ? (

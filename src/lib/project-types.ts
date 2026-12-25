@@ -13,6 +13,12 @@ export type ProjectLink = {
   type: "github" | "live" | "docs";
 };
 
+export type AndroidRelease = {
+  versionCode: number;
+  versionName: string;
+  releaseNotes: string;
+};
+
 export type ProjectImage = {
   src: string;
   alt: string;
@@ -37,6 +43,7 @@ export type Project = {
   /** Gallery images. The first one is the card thumbnail. */
   images: ProjectImage[];
   links: ProjectLink[];
+  androidRelease?: AndroidRelease;
 };
 
 export function isPublicProject(project: Pick<Project, "visibility">): boolean {

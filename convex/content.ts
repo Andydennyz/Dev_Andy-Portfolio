@@ -75,6 +75,17 @@ const projectVisibilityValidator = v.union(
   v.literal("unlisted"),
   v.literal("draft"),
 );
+const androidReleaseValidator = v.object({
+  storageId: v.id("_storage"),
+  versionCode: v.number(),
+  versionName: v.string(),
+  releaseNotes: v.string(),
+});
+const publicAndroidReleaseValidator = v.object({
+  versionCode: v.number(),
+  versionName: v.string(),
+  releaseNotes: v.string(),
+});
 
 const projectFieldsValidator = v.object({
   slug: v.string(),
@@ -112,6 +123,7 @@ const projectInputValidator = projectFieldsValidator.extend({
 const storedProjectValidator = projectFieldsValidator.extend({
   socialImage: v.string(),
   visibility: projectVisibilityValidator,
+  androidRelease: v.optional(androidReleaseValidator),
   order: v.number(),
 });
 const publicImageValidator = v.union(
@@ -134,8 +146,12 @@ const managerImageValidator = v.union(
     previewUrl: v.union(v.string(), v.null()),
   }),
 );
-const publicProjectValidator = storedProjectValidator.extend({
+const publicProjectValidator = projectFieldsValidator.extend({
+  socialImage: v.string(),
+  visibility: projectVisibilityValidator,
+  order: v.number(),
   images: v.array(publicImageValidator),
+  androidRelease: v.optional(publicAndroidReleaseValidator),
 });
 const managerProjectValidator = storedProjectValidator.extend({
   _id: v.id("projects"),
@@ -222,6 +238,7 @@ async function getCollections(ctx: QueryCtx) {
     codename: project.codename,
     order: project.order,
     links: project.links,
+    androidRelease: project.androidRelease,
     images: await Promise.all(project.images.map(async (image) => image.type === "storage"
       ? { ...image, previewUrl: await ctx.storage.getUrl(image.storageId) }
       : image)),
@@ -248,6 +265,13 @@ export const getPublicContent = query({
         .filter((project) => project.visibility === "public")
         .map(async ({ _id: _ignoredId, ...project }) => ({
           ...project,
+          androidRelease: project.androidRelease
+            ? {
+              versionCode: project.androidRelease.versionCode,
+              versionName: project.androidRelease.versionName,
+              releaseNotes: project.androidRelease.releaseNotes,
+            }
+            : undefined,
           images: await Promise.all(project.images.map(async (image) => image.type === "storage"
             ? {
               type: "storage" as const,
@@ -296,7 +320,49 @@ export const getPublicProjectBySlug = query({
       highlights: project.highlights,
       codename: project.codename,
       links: project.links,
+      androidRelease: project.androidRelease
+        ? {
+          versionCode: project.androidRelease.versionCode,
+          versionName: project.androidRelease.versionName,
+          releaseNotes: project.androidRelease.releaseNotes,
+        }
+        : undefined,
       order: project.order,
+    };
+  },
+});
+
+/** Public Android release metadata and storage URL for website download endpoints. */
+export const getPublicAndroidReleaseBySlug = query({
+  args: { slug: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      versionCode: v.number(),
+      versionName: v.string(),
+      releaseNotes: v.string(),
+      storageUrl: v.union(v.string(), v.null()),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const project = await ctx.db.query("projects")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .unique();
+    const release = project?.androidRelease;
+    if (
+      !project ||
+      project.category !== "software" ||
+      (project.visibility ?? "public") === "draft" ||
+      !release
+    ) {
+      return null;
+    }
+
+    return {
+      versionCode: release.versionCode,
+      versionName: release.versionName,
+      releaseNotes: release.releaseNotes,
+      storageUrl: await ctx.storage.getUrl(release.storageId),
     };
   },
 });
@@ -434,6 +500,50 @@ export const saveProject = mutation({
       visibility: args.project.visibility ?? "public",
       order,
     });
+  },
+});
+
+export const publishAndroidRelease = mutation({
+  args: {
+    id: v.id("projects"),
+    release: androidReleaseValidator,
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx);
+    const project = await ctx.db.get("projects", args.id);
+    if (!project) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
+    }
+    if (project.category !== "software" || (project.visibility ?? "public") === "draft") {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: "Android releases require a public or unlisted software project.",
+      });
+    }
+    if (
+      !Number.isInteger(args.release.versionCode) ||
+      args.release.versionCode <= (project.androidRelease?.versionCode ?? 0)
+    ) {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: "The Android versionCode must be a positive integer higher than the published release.",
+      });
+    }
+    if (!args.release.versionName.trim() || args.release.versionName.length > 64) {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: "The Android versionName must be 1–64 characters.",
+      });
+    }
+    if (args.release.releaseNotes.length > 5000) {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: "Release notes must be 5,000 characters or fewer.",
+      });
+    }
+    await ctx.db.patch("projects", args.id, { androidRelease: args.release });
+    return null;
   },
 });
 

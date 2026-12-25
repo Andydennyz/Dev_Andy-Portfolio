@@ -108,6 +108,12 @@ export default defineSchema({
       url: v.string(),
       type: v.union(v.literal("github"), v.literal("live"), v.literal("docs")),
     })),
+    androidRelease: v.optional(v.object({
+      storageId: v.id("_storage"),
+      versionCode: v.number(),
+      versionName: v.string(),
+      releaseNotes: v.string(),
+    })),
     order: v.number(),
   })
     .index("by_slug", ["slug"])
