@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Plus, Save, Trash2 } from "lucide-react";
+import { ImagePlus, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { FunctionReturnType } from "convex/server";
 import type { Id } from "@/convex/_generated/dataModel.js";
@@ -255,6 +255,7 @@ function ProjectForm({
   onDelete,
   onUpload,
   onUploadAndroidRelease,
+  onSyncGitHubRelease,
 }: {
   initialValue: ProjectDraft;
   title: string;
@@ -268,6 +269,7 @@ function ProjectForm({
     versionName: string,
     releaseNotes: string,
   ) => Promise<void>;
+  onSyncGitHubRelease?: () => Promise<void>;
 }) {
   const [project, setProject] = useState(initialValue);
   const [alt, setAlt] = useState("");
@@ -279,6 +281,7 @@ function ProjectForm({
   const [releaseVersionName, setReleaseVersionName] = useState("");
   const [releaseNotes, setReleaseNotes] = useState("");
   const [uploadingRelease, setUploadingRelease] = useState(false);
+  const [syncingGitHubRelease, setSyncingGitHubRelease] = useState(false);
 
   function update<K extends keyof ProjectDraft>(
     key: K,
@@ -357,6 +360,22 @@ function ProjectForm({
       );
     } finally {
       setUploadingRelease(false);
+    }
+  }
+
+  async function syncGitHubRelease() {
+    if (!onSyncGitHubRelease) return;
+    setSyncingGitHubRelease(true);
+    try {
+      await onSyncGitHubRelease();
+    } catch (reason) {
+      toast.error(
+        reason instanceof Error
+          ? reason.message
+          : "Could not fetch the latest GitHub release.",
+      );
+    } finally {
+      setSyncingGitHubRelease(false);
     }
   }
 
@@ -748,6 +767,26 @@ function ProjectForm({
               No Android release has been published for this project yet.
             </p>
           )}
+          {onSyncGitHubRelease ? (
+            <div className="space-y-2 rounded-lg border border-white/10 bg-background/40 p-4">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={syncingGitHubRelease || uploadingRelease}
+                onClick={() => void syncGitHubRelease()}
+              >
+                <RefreshCw />
+                {syncingGitHubRelease
+                  ? "Fetching and publishing…"
+                  : "Fetch latest GitHub release"}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Imports the latest Astrid_Downloader APK and release notes.
+                Version name comes from the release tag; version code comes
+                from its release notes.
+              </p>
+            </div>
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Android version code" hint="Must exceed the installed app's code and every published release.">
               <Input
@@ -856,6 +895,7 @@ export function ExistingProjectEditor({
   onDelete,
   onUpload,
   onUploadAndroidRelease,
+  onSyncGitHubRelease,
 }: {
   project: ManagerProject;
   onSave: (project: ProjectDraft) => Promise<unknown>;
@@ -867,6 +907,7 @@ export function ExistingProjectEditor({
     versionName: string,
     releaseNotes: string,
   ) => Promise<void>;
+  onSyncGitHubRelease?: () => Promise<void>;
 }) {
   const { _id, ...draft } = project;
   return (
@@ -930,6 +971,7 @@ export function ExistingProjectEditor({
           onDelete={onDelete}
           onUpload={onUpload}
           onUploadAndroidRelease={onUploadAndroidRelease}
+          onSyncGitHubRelease={onSyncGitHubRelease}
         />
       </div>
     </details>

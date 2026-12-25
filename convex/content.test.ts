@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import schema from "./schema";
 import { OWNER_EMAIL } from "./shared/owner";
@@ -82,6 +82,10 @@ const initialContent = {
 function setup() {
   return convexTest(schema, modules);
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("portfolio content", () => {
   it("returns null until content is initialized", async () => {
@@ -263,6 +267,81 @@ describe("portfolio content", () => {
       id: storedProject._id,
       release: { ...release, versionCode: 12 },
     })).rejects.toThrow(/versionCode must be a positive integer higher/);
+  });
+
+  it("imports the latest GitHub APK and publishes its tagged version and code", async () => {
+    const owner = setup().withIdentity({ email: OWNER_EMAIL, emailVerified: true });
+    await owner.mutation(api.content.initialize, {
+      ...initialContent,
+      projects: [{
+        ...project,
+        slug: "mediadock",
+        category: "software" as const,
+      }],
+    });
+
+    const apkUrl =
+      "https://github.com/Andydennyz/Astrid_Downloader/releases/download/v1.0.13/Media-dock.apk";
+    const apkContents = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x01]);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "https://api.github.com/repos/Andydennyz/Astrid_Downloader/releases/latest") {
+        return new Response(JSON.stringify({
+          tag_name: "v1.0.13",
+          html_url: "https://github.com/Andydennyz/Astrid_Downloader/releases/tag/v1.0.13",
+          body: "Android release 1.0.13 (version code 14). Improvements and fixes.",
+          assets: [
+            {
+              name: "Media-dock.apk",
+              browser_download_url: apkUrl,
+              size: apkContents.byteLength,
+            },
+            {
+              name: "Source code.zip",
+              browser_download_url: "https://github.com/example/source.zip",
+              size: 100,
+            },
+          ],
+        }), { headers: { "Content-Type": "application/json" } });
+      }
+      if (String(input) === apkUrl) {
+        return new Response(new Blob([apkContents]));
+      }
+      throw new Error(`Unexpected fetch URL: ${String(input)}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(owner.action(api.content.syncLatestAndroidRelease, {}))
+      .resolves.toMatchObject({
+        tagName: "v1.0.13",
+        versionName: "1.0.13",
+        versionCode: 14,
+        releaseUrl: "https://github.com/Andydennyz/Astrid_Downloader/releases/tag/v1.0.13",
+      });
+
+    const publicRelease = await owner.query(
+      api.content.getPublicAndroidReleaseBySlug,
+      { slug: "mediadock" },
+    );
+    expect(publicRelease).toMatchObject({
+      versionName: "1.0.13",
+      versionCode: 14,
+      releaseNotes: "Android release 1.0.13 (version code 14). Improvements and fixes.",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await expect(owner.action(api.content.syncLatestAndroidRelease, {}))
+      .rejects.toThrow(/not newer than the version already published/);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("requires the portfolio owner before checking GitHub", async () => {
+    const stranger = setup().withIdentity({ email: "someone@example.com" });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      stranger.action(api.content.syncLatestAndroidRelease, {}),
+    ).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rejects the owner address when the provider has not verified it", async () => {

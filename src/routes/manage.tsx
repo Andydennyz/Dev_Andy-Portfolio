@@ -1,4 +1,10 @@
-import { Authenticated, AuthLoading, useMutation, useQuery } from "convex/react";
+import {
+  Authenticated,
+  AuthLoading,
+  useAction,
+  useMutation,
+  useQuery,
+} from "convex/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowUpRight, Lock } from "lucide-react";
@@ -78,6 +84,9 @@ function ManagerWorkspace({ content }: { content: ManagerContent }) {
   const saveSettings = useMutation(api.content.saveSettings);
   const saveProject = useMutation(api.content.saveProject);
   const publishAndroidRelease = useMutation(api.content.publishAndroidRelease);
+  const syncLatestAndroidRelease = useAction(
+    api.content.syncLatestAndroidRelease,
+  );
   const deleteProject = useMutation(api.content.deleteProject);
   const saveExperience = useMutation(api.content.saveExperience);
   const saveSkillDomains = useMutation(api.content.saveSkillDomains);
@@ -172,6 +181,13 @@ function ManagerWorkspace({ content }: { content: ManagerContent }) {
     });
   }
 
+  async function syncGitHubAndroidRelease() {
+    const release = await syncLatestAndroidRelease({});
+    toast.success(
+      `Published ${release.versionName} (version code ${release.versionCode}) from GitHub.`,
+    );
+  }
+
   async function removeProject(id: Id<"projects">) {
     if (!window.confirm("Delete this project from your portfolio?")) return;
     await deleteProject({ id });
@@ -226,6 +242,11 @@ function ManagerWorkspace({ content }: { content: ManagerContent }) {
                 versionName,
                 releaseNotes,
               )
+            }
+            onSyncGitHubRelease={
+              project.slug === "mediadock"
+                ? syncGitHubAndroidRelease
+                : undefined
             }
           />
         ))}

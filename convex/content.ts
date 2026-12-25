@@ -1,6 +1,23 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+  action,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+  type ActionCtx,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import { isOwnerIdentity } from "./shared/owner";
+
+const MEDIADOCK_PROJECT_SLUG = "mediadock";
+const MEDIADOCK_RELEASES_API =
+  "https://api.github.com/repos/Andydennyz/Astrid_Downloader/releases/latest";
+const MAX_GITHUB_APK_BYTES = 50 * 1024 * 1024;
+const APK_CONTENT_TYPE = "application/vnd.android.package-archive";
 
 const profileValidator = v.object({
   firstName: v.string(),
@@ -85,6 +102,13 @@ const publicAndroidReleaseValidator = v.object({
   versionCode: v.number(),
   versionName: v.string(),
   releaseNotes: v.string(),
+});
+const importedReleaseValidator = v.object({
+  tagName: v.string(),
+  versionName: v.string(),
+  versionCode: v.number(),
+  releaseNotes: v.string(),
+  releaseUrl: v.string(),
 });
 
 const projectFieldsValidator = v.object({
@@ -174,7 +198,8 @@ const MAX_PROJECTS = 100;
 const MAX_EXPERIENCE = 100;
 const MAX_SKILL_DOMAINS = 100;
 
-type AuthCtx = Pick<QueryCtx, "auth"> | Pick<MutationCtx, "auth">;
+type AuthCtx = Pick<QueryCtx | MutationCtx | ActionCtx, "auth">;
+type AndroidRelease = NonNullable<Doc<"projects">["androidRelease"]>;
 
 async function requireOwner(ctx: AuthCtx): Promise<void> {
   const identity = await ctx.auth.getUserIdentity();
@@ -210,6 +235,113 @@ function assertUniqueProjectSlugs(projects: Array<{ slug: string }>): void {
     }
     slugs.add(project.slug);
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseGitHubLatestRelease(value: unknown) {
+  if (
+    !isRecord(value) ||
+    typeof value.tag_name !== "string" ||
+    typeof value.html_url !== "string" ||
+    typeof value.body !== "string" ||
+    !Array.isArray(value.assets)
+  ) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "GitHub returned release data in an unsupported format.",
+    });
+  }
+
+  const versionName = value.tag_name.replace(/^v/i, "");
+  if (!/^\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?$/.test(versionName)) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The latest GitHub release tag must contain a version like v1.2.3.",
+    });
+  }
+
+  const versionCodeMatch = value.body.match(
+    /\bversion[\s_-]*code\s*[:=#-]?\s*(\d+)\b/i,
+  );
+  const versionCode = Number(versionCodeMatch?.[1]);
+  if (!versionCodeMatch || !Number.isSafeInteger(versionCode) || versionCode < 1) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The latest GitHub release notes must state a positive Android version code.",
+    });
+  }
+  if (value.body.length > 5000) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The latest GitHub release notes exceed the 5,000-character limit.",
+    });
+  }
+
+  const releaseUrl = new URL(value.html_url);
+  if (
+    releaseUrl.origin !== "https://github.com" ||
+    !releaseUrl.pathname.startsWith("/Andydennyz/Astrid_Downloader/releases/tag/")
+  ) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "GitHub returned an unexpected release page URL.",
+    });
+  }
+
+  const apkAssets: Array<{ name: string; url: string; size: number }> = [];
+  for (const asset of value.assets) {
+    if (
+      !isRecord(asset) ||
+      typeof asset.name !== "string" ||
+      !asset.name.toLowerCase().endsWith(".apk") ||
+      typeof asset.browser_download_url !== "string" ||
+      typeof asset.size !== "number" ||
+      !Number.isSafeInteger(asset.size)
+    ) {
+      continue;
+    }
+
+    const assetUrl = new URL(asset.browser_download_url);
+    if (
+      assetUrl.origin === "https://github.com" &&
+      assetUrl.pathname.startsWith(
+        `/Andydennyz/Astrid_Downloader/releases/download/${encodeURIComponent(value.tag_name)}/`,
+      )
+    ) {
+      apkAssets.push({
+        name: asset.name,
+        url: asset.browser_download_url,
+        size: asset.size,
+      });
+    }
+  }
+
+  if (apkAssets.length !== 1) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The latest GitHub release must contain exactly one APK asset.",
+    });
+  }
+
+  const apk = apkAssets[0];
+  if (!apk || apk.size < 1 || apk.size > MAX_GITHUB_APK_BYTES) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The latest APK must be smaller than 50 MB.",
+    });
+  }
+
+  return {
+    tagName: value.tag_name,
+    versionName,
+    versionCode,
+    releaseNotes: value.body,
+    releaseUrl: releaseUrl.toString(),
+    apk,
+  };
 }
 
 async function getCollections(ctx: QueryCtx) {
@@ -503,6 +635,69 @@ export const saveProject = mutation({
   },
 });
 
+async function saveAndroidRelease(
+  ctx: MutationCtx,
+  id: Id<"projects">,
+  release: AndroidRelease,
+  expectedSlug?: string,
+): Promise<null> {
+  const project = await ctx.db.get("projects", id);
+  if (!project) {
+    throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
+  }
+  if (
+    project.category !== "software" ||
+    (project.visibility ?? "public") === "draft" ||
+    (expectedSlug !== undefined && project.slug !== expectedSlug)
+  ) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "Android releases require the matching public or unlisted software project.",
+    });
+  }
+  if (
+    !Number.isSafeInteger(release.versionCode) ||
+    release.versionCode <= (project.androidRelease?.versionCode ?? 0)
+  ) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The Android versionCode must be a positive integer higher than the published release.",
+    });
+  }
+  if (!release.versionName.trim() || release.versionName.length > 64) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The Android versionName must be 1–64 characters.",
+    });
+  }
+  if (release.releaseNotes.length > 5000) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "Release notes must be 5,000 characters or fewer.",
+    });
+  }
+  const file = await ctx.db.system.get("_storage", release.storageId);
+  if (!file) {
+    throw new ConvexError({
+      code: "NOT_FOUND",
+      message: "The uploaded Android APK could not be found.",
+    });
+  }
+  if (
+    file.contentType &&
+    file.contentType !== APK_CONTENT_TYPE &&
+    file.contentType !== "application/octet-stream"
+  ) {
+    throw new ConvexError({
+      code: "BAD_REQUEST",
+      message: "The uploaded file is not an Android APK.",
+    });
+  }
+
+  await ctx.db.patch("projects", id, { androidRelease: release });
+  return null;
+}
+
 export const publishAndroidRelease = mutation({
   args: {
     id: v.id("projects"),
@@ -511,39 +706,163 @@ export const publishAndroidRelease = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     await requireOwner(ctx);
-    const project = await ctx.db.get("projects", args.id);
-    if (!project) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "Project not found." });
+    return await saveAndroidRelease(ctx, args.id, args.release);
+  },
+});
+
+export const getAndroidProjectForGitHubSync = internalQuery({
+  args: {},
+  returns: v.union(
+    v.null(),
+    v.object({
+      id: v.id("projects"),
+      versionCode: v.union(v.number(), v.null()),
+    }),
+  ),
+  handler: async (ctx) => {
+    const project = await ctx.db.query("projects")
+      .withIndex("by_slug", (q) => q.eq("slug", MEDIADOCK_PROJECT_SLUG))
+      .unique();
+    if (
+      !project ||
+      project.category !== "software" ||
+      (project.visibility ?? "public") === "draft"
+    ) {
+      return null;
     }
-    if (project.category !== "software" || (project.visibility ?? "public") === "draft") {
+
+    return {
+      id: project._id,
+      versionCode: project.androidRelease?.versionCode ?? null,
+    };
+  },
+});
+
+export const publishImportedAndroidRelease = internalMutation({
+  args: {
+    id: v.id("projects"),
+    release: androidReleaseValidator,
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    return await saveAndroidRelease(
+      ctx,
+      args.id,
+      args.release,
+      MEDIADOCK_PROJECT_SLUG,
+    );
+  },
+});
+
+export const syncLatestAndroidRelease = action({
+  args: {},
+  returns: importedReleaseValidator,
+  handler: async (ctx) => {
+    await requireOwner(ctx);
+
+    const target: {
+      id: Id<"projects">;
+      versionCode: number | null;
+    } | null = await ctx.runQuery(
+      internal.content.getAndroidProjectForGitHubSync,
+      {},
+    );
+    if (!target) {
       throw new ConvexError({
-        code: "BAD_REQUEST",
-        message: "Android releases require a public or unlisted software project.",
+        code: "NOT_FOUND",
+        message: "Create a public or unlisted software project with slug 'mediadock' first.",
       });
     }
+
+    const releaseResponse = await fetch(MEDIADOCK_RELEASES_API, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "Dev-Andy-Portfolio-Release-Sync",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+    });
+    if (!releaseResponse.ok) {
+      const message =
+        releaseResponse.status === 403 || releaseResponse.status === 429
+          ? "GitHub API rate limit reached. Try again later."
+          : `GitHub returned HTTP ${releaseResponse.status} while checking releases.`;
+      throw new ConvexError({ code: "BAD_REQUEST", message });
+    }
+
+    const releaseData: unknown = await releaseResponse.json();
+    const latest = parseGitHubLatestRelease(releaseData);
+    if (latest.versionCode <= (target.versionCode ?? 0)) {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: `GitHub's latest release (${latest.versionName}, version code ${latest.versionCode}) is not newer than the version already published on the site.`,
+      });
+    }
+
+    const apkResponse = await fetch(latest.apk.url, {
+      headers: { Accept: "application/octet-stream" },
+    });
+    if (!apkResponse.ok) {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: `GitHub returned HTTP ${apkResponse.status} while downloading the APK.`,
+      });
+    }
+    const responseSize = Number(apkResponse.headers.get("content-length"));
+    if (Number.isFinite(responseSize) && responseSize > MAX_GITHUB_APK_BYTES) {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: "The downloaded APK is larger than 50 MB.",
+      });
+    }
+
+    const apkBytes = await apkResponse.arrayBuffer();
     if (
-      !Number.isInteger(args.release.versionCode) ||
-      args.release.versionCode <= (project.androidRelease?.versionCode ?? 0)
+      apkBytes.byteLength !== latest.apk.size ||
+      apkBytes.byteLength > MAX_GITHUB_APK_BYTES
     ) {
       throw new ConvexError({
         code: "BAD_REQUEST",
-        message: "The Android versionCode must be a positive integer higher than the published release.",
+        message: "The APK download size did not match the GitHub release asset.",
       });
     }
-    if (!args.release.versionName.trim() || args.release.versionName.length > 64) {
+    const apkHeader = new Uint8Array(apkBytes, 0, Math.min(4, apkBytes.byteLength));
+    if (
+      apkHeader.length < 4 ||
+      apkHeader[0] !== 0x50 ||
+      apkHeader[1] !== 0x4b ||
+      apkHeader[2] !== 0x03 ||
+      apkHeader[3] !== 0x04
+    ) {
       throw new ConvexError({
         code: "BAD_REQUEST",
-        message: "The Android versionName must be 1–64 characters.",
+        message: "The GitHub release asset does not have an APK archive signature.",
       });
     }
-    if (args.release.releaseNotes.length > 5000) {
-      throw new ConvexError({
-        code: "BAD_REQUEST",
-        message: "Release notes must be 5,000 characters or fewer.",
-      });
-    }
-    await ctx.db.patch("projects", args.id, { androidRelease: args.release });
-    return null;
+
+    const storageId = await ctx.storage.store(
+      new Blob([apkBytes], { type: APK_CONTENT_TYPE }),
+    );
+    const published: null = await ctx.runMutation(
+      internal.content.publishImportedAndroidRelease,
+      {
+        id: target.id,
+        release: {
+          storageId,
+          versionCode: latest.versionCode,
+          versionName: latest.versionName,
+          releaseNotes: latest.releaseNotes,
+        },
+      },
+    );
+    void published;
+
+    return {
+      tagName: latest.tagName,
+      versionName: latest.versionName,
+      versionCode: latest.versionCode,
+      releaseNotes: latest.releaseNotes,
+      releaseUrl: latest.releaseUrl,
+    };
   },
 });
 

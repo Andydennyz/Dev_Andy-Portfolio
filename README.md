@@ -10,10 +10,14 @@ which are stored in Convex.
 
 1. In `/manage`, create or open a project with the **Software** category and
    public or unlisted visibility.
-2. In **Android app release**, enter a version name and a `versionCode` higher
-   than the installed app and any currently published release, add release
-   notes, and choose the signed `.apk`. The upload is stored in Convex and is
-   immediately available from the project's detail page and download button.
+2. For MediaDock, click **Fetch latest GitHub release** to import the latest
+   published release from
+   [Astrid_Downloader](https://github.com/Andydennyz/Astrid_Downloader).
+   The release must have a `vX.Y.Z` tag, exactly one APK asset, and release
+   notes containing `version code N`. The site imports the APK, tag version,
+   version code, and release notes automatically. Manual APK upload is still
+   available as a fallback; its version code must exceed the installed app and
+   any currently published release.
 3. Configure the Android app's
    `VITE_ANDROID_UPDATE_MANIFEST_URL` to
    `https://dev-andy-portfolio.astrid-downloader.workers.dev/api/updates/<project-slug>`
