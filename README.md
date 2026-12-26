@@ -1,101 +1,325 @@
-# Dev Andy Portfolio
+<div align="center">
 
-### A Full-Stack Developer Portfolio, Content Management System & Software Distribution Platform
+# 🚀 DEV ANDY PORTFOLIO
 
-Dev Andy Portfolio is a dynamic, full-stack developer portfolio and content management platform built to showcase software projects, professional experience, technical skills, and technical writing through a unified digital presence.
+### Your Digital Identity. Your Projects. Your Software Ecosystem.
 
-Beyond presenting portfolio content, the platform includes an authenticated administration system, a dynamic content backend, project management capabilities, an article publishing system, contact and inbox functionality, and an Android application distribution system.
+A modern, full-stack developer portfolio powered by React, TanStack Start, and Convex — combining dynamic content management, project showcasing, technical writing, and Android application distribution.
 
-It is designed to serve as both a professional portfolio and a centralized platform for managing and distributing software projects.
+<br/>
+
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![TanStack](https://img.shields.io/badge/TanStack-FF4154?style=for-the-badge&logo=reactquery&logoColor=white)
+![Convex](https://img.shields.io/badge/Convex-EE342F?style=for-the-badge&logo=convex&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+<br/>
+
+**[🌐 Live Portfolio](https://dev-andy-portfolio.astrid-downloader.workers.dev) · [📦 Repository](https://github.com/Andydennyz/Dev_Andy-Portfolio)**
+
+</div>
 
 ---
 
-## Overview
+## ✨ About The Project
 
-Traditional developer portfolios are often static websites that require code changes whenever content needs updating.
+Dev Andy Portfolio is more than a traditional developer portfolio.
 
-Dev Andy Portfolio takes a different approach.
+It is a dynamic digital platform designed to showcase software projects, manage professional content, publish technical articles, and distribute Android applications.
 
-It separates portfolio content from application code, allowing authorized administrators to manage and publish information through a dedicated management interface without manually editing frontend components.
+Everything is managed through a centralized administration interface backed by Convex.
 
-The platform uses Convex as its reactive backend, Hercules Authentication for identity management, and TanStack Start for its full-stack React application architecture.
+---
 
-It also extends beyond portfolio management by providing a release distribution workflow for Android applications.
+## 🎯 Core Features
 
-## Core Features
+<table>
+<tr>
+<td width="50%" valign="top">
 
-### 1. Dynamic Portfolio
+### 🌐 Dynamic Portfolio
+- Professional profile
+- Skills and technologies
+- Project showcase
+- Experience management
+- Dynamic project pages
+- Responsive interface
 
-A content-driven portfolio that presents professional information and software development work.
+</td>
+<td width="50%" valign="top">
 
-Features include:
+### ⚙️ Content Management
+- Authenticated administration
+- Profile management
+- Project creation and editing
+- Experience and skills management
+- Image uploads
+- Instant content publishing
 
-- Professional profile and biography.
-- Technical skills and technology stack.
-- Project showcase and project details.
-- Professional experience.
-- Dedicated project pages.
-- Dynamic portfolio content.
-- Responsive user interface.
-- Search-engine-friendly routes and sitemap generation.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-### 2. Content Management System
+### 📝 Technical Writing
+- Article management
+- Technical content publishing
+- Dedicated writing section
+- Dynamic content delivery
 
-An authenticated administration interface accessible through `/manage`.
+</td>
+<td width="50%" valign="top">
 
-The management system allows the portfolio owner to maintain the website without directly modifying application source code.
+### 📬 Contact & Inbox
+- Visitor communication
+- Contact functionality
+- Incoming message management
+- Centralized message handling
 
-Capabilities include:
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-- Secure administrator authentication.
-- Initial portfolio content import.
-- Profile and biography management.
-- Project creation and editing.
-- Experience management.
-- Skills management.
-- Project categories and visibility.
-- Project image uploads.
-- Structured project information.
-- Immediate content publishing.
+### 📱 Android Distribution
+- GitHub release integration
+- Automatic APK importing
+- Version management
+- Release notes
+- Manual APK uploads
 
-The initial import workflow transfers existing portfolio information into Convex, providing a centralized source of truth for subsequent content management.
+</td>
+<td width="50%" valign="top">
 
-### 3. Technical Writing & Articles
+### 🔄 Update Management
+- Dynamic update manifests
+- Version code tracking
+- Stable APK download URLs
+- Release-aware distribution
+- Android update compatibility
 
-The platform includes a dedicated writing section backed by Convex.
+</td>
+</tr>
+</table>
 
-It provides a foundation for publishing technical articles, sharing development knowledge, and maintaining written content alongside the portfolio.
+---
 
-### 4. Contact & Inbox
+## 📱 Android Application Distribution
 
-The platform includes contact and messaging functionality, with backend support for managing incoming messages.
+One of the platform's standout features is its ability to distribute Android applications directly from the portfolio.
 
-This provides a communication channel between visitors and the portfolio owner.
+Instead of manually uploading every new build, supported projects can retrieve published APK releases from GitHub.
 
-### 5. Software Distribution & Android Releases
+**Release workflow**
 
-One of the platform's more specialized capabilities is its Android application distribution system.
+```text
+GitHub Release
+      │
+      ▼
+Fetch Latest Release
+      │
+      ▼
+Import APK & Metadata
+      │
+      ▼
+Publish Application
+      │
+      ▼
+Generate Update Manifest
+      │
+      ▼
+Android Update Detection
+```
 
-Instead of treating software projects as simple portfolio entries, the platform can associate downloadable application releases with individual software projects.
+### Update API
 
-#### GitHub Release Integration
+```http
+GET /api/updates/<project-slug>
+```
 
-For supported Android projects, the management interface can retrieve the latest published GitHub release and import its APK automatically.
+Example:
 
-The current MediaDock release workflow supports:
+```http
+GET /api/updates/mediadock
+```
 
-- GitHub release retrieval.
-- APK asset importing.
-- Version name extraction.
-- Version code extraction.
-- Release notes importing.
-- Manual APK upload as a fallback.
-- Version-aware release publishing.
+### Stable Download Endpoint
 
-The expected GitHub release format is:
+```text
+/downloads/mediadock/download.apk
+```
 
-- A version tag following `vX.Y.Z`.
-- Exactly one APK release asset.
-- Release notes containing `version code N`.
+The download URL remains stable across releases, while the published APK and update manifest reflect the latest release.
 
-#### Android Update Manifest API
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart TD
+    A["🌐 Visitors"] --> B["React 19 + TanStack Start"]
+    B --> C["Public Portfolio"]
+    B --> D["Administration"]
+    D --> E["Hercules Authentication"]
+    C --> F["Convex Backend"]
+    D --> F
+    F --> G["Portfolio Content"]
+    F --> H["Projects & Articles"]
+    F --> I["Messages"]
+    H --> J["Software Distribution"]
+    J --> K["GitHub Releases"]
+    J --> L["APK Downloads"]
+    J --> M["Android Update API"]
+```
+
+---
+
+## 🛠️ Technology Stack
+
+<div align="center">
+
+| Category | Technologies |
+|:---|:---|
+| **Frontend** | React 19 · TypeScript · Vite |
+| **Framework** | TanStack Start · TanStack Router |
+| **State Management** | TanStack Query |
+| **Styling** | Tailwind CSS · Base UI |
+| **Backend** | Convex |
+| **Authentication** | Hercules Auth · OIDC |
+| **Visualization** | Three.js · React Three Fiber · Recharts |
+| **Animation** | Motion |
+| **Deployment** | Cloudflare Workers |
+| **Containerization** | Docker · Docker Compose |
+| **Web Server** | Nginx |
+| **Testing** | Vitest · Testing Library |
+
+</div>
+
+---
+
+## 📂 Project Structure
+
+```text
+Dev_Andy-Portfolio/
+│
+├── convex/                 # Backend functions & database
+│
+├── docker/                 # Docker server configuration
+│
+├── nginx/                  # Nginx configuration
+│
+├── public/                 # Static assets
+│
+├── src/
+│   ├── components/         # Reusable UI components
+│   │
+│   ├── routes/
+│   │   ├── api/            # API endpoints
+│   │   ├── auth/           # Authentication routes
+│   │   ├── downloads/      # Application downloads
+│   │   ├── inbox/          # Message management
+│   │   ├── manage/         # Administration
+│   │   ├── projects/       # Project pages
+│   │   └── writing/        # Technical articles
+│   │
+│   ├── router.tsx
+│   └── server.ts
+│
+├── Dockerfile
+├── compose.yaml
+├── package.json
+├── vite.config.ts
+└── wrangler.jsonc
+```
+
+---
+
+## ⚡ Getting Started
+
+### Requirements
+
+- Node.js
+- npm
+- Git
+- Convex account
+- Hercules Authentication configuration
+
+### Installation
+
+```bash
+git clone https://github.com/Andydennyz/Dev_Andy-Portfolio.git
+
+cd Dev_Andy-Portfolio
+
+npm install
+```
+
+### Start Convex
+
+```bash
+npx convex dev
+```
+
+### Start Development Server
+
+```bash
+npm run dev
+```
+
+### Docker Deployment
+
+```bash
+docker compose --env-file .env.local --env-file .env up --build
+```
+
+---
+
+## 🐳 Deployment
+
+| Environment | Deployment |
+|:---|:---|
+| Local Development | Vite |
+| Containerized Hosting | Docker + Nginx |
+| Edge Deployment | Cloudflare Workers |
+
+> **Note:** Cloudflare Pages does not run Docker containers. The project maintains a separate Cloudflare Worker deployment configuration.
+
+---
+
+## 🔐 Security
+
+- Authenticated administration.
+- Protected authentication sessions.
+- Environment-based secrets.
+- Secure OIDC integration.
+- Private Android signing keys.
+- Version and signing compatibility checks.
+
+---
+
+## 👨‍💻 Author
+
+<div align="center">
+
+### Andy Dennis
+
+**Full-Stack Developer · Frontend Developer · Network Engineer**
+
+Building software, exploring technology, and turning ideas into working systems.
+
+[![GitHub](https://img.shields.io/badge/GitHub-Andydennyz-181717?style=for-the-badge&logo=github)](https://github.com/Andydennyz)
+
+</div>
+
+---
+
+<div align="center">
+
+### 💡 More Than A Portfolio.
+
+**A centralized platform for showcasing, managing, publishing, and distributing software.**
+
+⭐ If you find this project interesting, consider giving it a star!
+
+</div>
